@@ -24,6 +24,13 @@
 - Le nombre de produits affichés est indiqué en tête de liste, et les produits en rupture (quantité 0) sont signalés à part de ceux à racheter.
 - Quand la recherche ne trouve rien, un bouton propose d'ajouter le produit avec le nom déjà saisi ; si le produit existe hors du filtre choisi, un bouton propose de chercher dans tout le stock.
 
+#### Caisses
+
+- Créer les caisses où les produits sont rangés à la maison, les renommer, les supprimer et les mettre dans l'ordre où on les compte. Supprimer une caisse laisse ses produits dans le stock.
+- Ouvrir une caisse pour cocher ses produits, avec une recherche, des filtres et « Tout cocher » par catégorie. Chaque coche est enregistrée aussitôt.
+- Un produit peut être dans plusieurs caisses. On les choisit aussi dans sa fiche.
+- « Sans caisse » liste les produits pas encore rangés, avec le choix d'une caisse pour chacun.
+
 ### 2. Suivre la quantité en stock
 
 - Chaque produit porte une quantité actuelle.

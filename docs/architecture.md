@@ -128,6 +128,12 @@ extra_items               articles ponctuels ajoutés à la main à la liste de 
 shop_links                liens de commande en ligne d'un produit, un par référence
   id, product_id (supprimé avec le produit), position, label (nom de la référence), url
 
+crates                    caisses où les produits sont rangés à la maison
+  id, name, name_key (nom en minuscules, unique), position (ordre de comptage)
+
+product_crates            caisses de chaque produit, plusieurs possibles
+  product_id, crate_id (la ligne disparaît avec le produit ou la caisse)
+
 shopping_checks           produits cochés dans la liste de courses, jusqu'à la validation
   product_id (supprimé avec le produit), quantity (quantité achetée)
 
@@ -141,6 +147,13 @@ product_events            historique des modifications des produits
 La liste de courses n'est **pas stockée** : elle est calculée à partir des produits dont `quantity < min_quantity` et des produits cochés, à laquelle s'ajoutent les articles ponctuels. Quantité à acheter = `target_quantity − quantity` si une cible existe, sinon `min_quantity − quantity`. Le calcul est dans `server/shopping-list.ts`, sans HTTP ni SQLite.
 
 **Commande en ligne.** Chaque lien de commande d'un produit (table `shop_links`, jusqu'à 10 par produit) ouvre sa fiche sur le site marchand ; l'ajout au panier reste fait par la personne. L'application n'automatise pas le site marchand : La Fourche, par exemple, n'a pas d'API publique, et remplir le panier à sa place demanderait de stocker le mot de passe du compte, d'imiter le site (ce que les conditions d'utilisation des sites marchands interdisent en général) et casserait à chaque changement du site. Seuls les liens `http` et `https` sont acceptés (`parseShopUrl` dans `shared/products.ts`) : un lien `javascript:` exécuterait du code en le touchant.
+
+### Caisses
+
+- Une caisse est un endroit où des produits sont rangés à la maison. Un produit peut être dans plusieurs caisses, ou dans aucune. Il garde aussi sa catégorie, qui regroupe la liste de courses.
+- Supprimer une caisse ne supprime jamais ses produits : ils restent en stock, sans cette caisse.
+- L'écran d'une caisse envoie les produits ajoutés et retirés, pas la liste complète : deux personnes qui rangent la même caisse en même temps ne s'effacent pas. De même, la fiche d'un produit n'envoie ses caisses que si elles ont été changées.
+- Ranger un produit n'est pas enregistré dans son historique : ni sa quantité ni sa fiche ne changent.
 
 ### Courses
 
@@ -195,6 +208,10 @@ Les tables sont déclarées `STRICT` (SQLite vérifie le type de chaque valeur) 
 | `PUT` / `DELETE` | `/api/extra-items/:id/check` | Cocher ou décocher un article ponctuel |
 | `GET` / `POST` | `/api/categories` | Lister ou ajouter des catégories |
 | `PUT` | `/api/categories/:id` | Renommer une catégorie (`{ "name": "Épicerie salée" }`) ; 409 si une autre catégorie porte déjà ce nom |
+| `GET` / `POST` | `/api/crates` | Lister les caisses dans l'ordre de comptage, ou en ajouter une |
+| `PUT` | `/api/crates/order` | Changer l'ordre des caisses (`{ "crateIds": [2, 1, 3] }`) ; une caisse absente de la liste passe à la fin |
+| `PUT` / `DELETE` | `/api/crates/:id` | Renommer une caisse (409 si une autre porte déjà ce nom) ou la supprimer |
+| `PUT` | `/api/crates/:id/products` | Ranger des produits dans la caisse ou les en retirer (`{ "add": [1, 4], "remove": [2] }`) |
 
 Toutes les routes exigent une session valide, sauf celles marquées « sans connexion » : sinon le serveur répond 401. Les routes des comptes (`/api/users`) sont réservées aux administrateurs (403 pour les autres). Chaque route déclare son niveau d'accès (`access` dans `server/router.ts` : `public`, `user` par défaut, ou `admin`), et le serveur le vérifie avant d'appeler la route.
 
@@ -217,6 +234,8 @@ server/                 exécuté directement par Node.js
   account-routes.ts     routes de l'API pour la connexion et les comptes
   products.ts           lecture et écriture des produits et catégories en base
   product-routes.ts     routes de l'API pour les produits et catégories
+  crates.ts             lecture et écriture des caisses et de leurs produits en base
+  crate-routes.ts       routes de l'API pour les caisses
   product-history.ts    lecture et écriture de l'historique des produits en base
   extra-items.ts        lecture et écriture des articles ponctuels en base
   shopping-checks.ts    lecture et écriture des produits cochés en base
@@ -226,7 +245,7 @@ client/                 compilé par tsc vers public/js/client/
   api.ts                appels à l'API
   dom.ts                petites fonctions pour construire l'interface
   format.ts             formats français des quantités, heures et jours
-  views/                écrans (installation, connexion, compte, comptes, stock, historique d'un produit, courses)
+  views/                écrans (installation, connexion, compte, comptes, stock, historique d'un produit, caisses, courses)
                         et parties d'écran (formulaire de produit, liens de commande, catégories, filtres)
 shared/
   types.ts              types partagés entre serveur et interface

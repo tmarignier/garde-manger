@@ -2,6 +2,7 @@ import { errorMessage, getHealth, getSession, logOut, setUnauthorizedHandler } f
 import type { User } from '../shared/types.ts';
 import { h } from './dom.ts';
 import { accountView } from './views/account.ts';
+import { CRATES_HASH, cratesView } from './views/crates.ts';
 import { loginView } from './views/login.ts';
 import { setupView } from './views/setup.ts';
 import { shoppingView } from './views/shopping.ts';
@@ -12,6 +13,7 @@ import { usersView } from './views/users.ts';
 // linked at the top, the account ones in the footer.
 const pages = {
   stock: { hash: '#/', label: 'Stock' },
+  crates: { hash: CRATES_HASH, label: 'Caisses' },
   shopping: { hash: '#/shopping-list', label: 'Courses' },
   account: { hash: '#/account', label: 'Mon compte' },
   users: { hash: '#/users', label: 'Comptes' },
@@ -19,12 +21,15 @@ const pages = {
 
 type Page = keyof typeof pages;
 
-const mainPages: readonly Page[] = ['stock', 'shopping'];
+const mainPages: readonly Page[] = ['stock', 'crates', 'shopping'];
 const accountPages: readonly Page[] = ['account', 'users'];
 
 function currentPage(user: User): Page {
   if (location.hash === pages.shopping.hash) {
     return 'shopping';
+  }
+  if (location.hash === pages.crates.hash || location.hash.startsWith(`${pages.crates.hash}/`)) {
+    return 'crates';
   }
   if (location.hash === pages.account.hash) {
     return 'account';
@@ -39,6 +44,8 @@ function pageView(page: Page, user: User): HTMLElement {
   switch (page) {
     case 'stock':
       return stockView();
+    case 'crates':
+      return cratesView();
     case 'shopping':
       return shoppingView();
     case 'account':
@@ -103,6 +110,7 @@ function createApp(root: HTMLElement, accountLinks: HTMLElement | null): void {
   window.addEventListener('hashchange', () => {
     if (user !== null) {
       showLoggedIn(user);
+      window.scrollTo(0, 0);
     }
   });
   void start();

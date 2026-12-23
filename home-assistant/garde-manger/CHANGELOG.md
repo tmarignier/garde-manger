@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 1.10.0
+
+- Nouvel écran « Caisses » : créez les caisses où vos produits sont rangés, mettez-les dans l'ordre où vous les comptez et cochez les produits de chacune. Un produit peut être dans plusieurs caisses.
+- La fiche d'un produit permet aussi de choisir ses caisses, et « Sans caisse » liste les produits pas encore rangés.
+- Le stock et la liste de courses ne changent pas. Les caisses préparent l'inventaire caisse par caisse d'une prochaine version.
+
 ## 1.9.1
 
 - Sur ordinateur, les pastilles de filtre du stock passent à la ligne au lieu de dépasser à droite : elles sont toutes accessibles à la souris. Sur téléphone, la rangée se fait toujours glisser du doigt.

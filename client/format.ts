@@ -31,3 +31,7 @@ export function formatDay(date: Date, now = new Date()): string {
   });
   return day.charAt(0).toUpperCase() + day.slice(1);
 }
+
+export function countLabel(count: number): string {
+  return count === 1 ? '1 produit' : `${count} produits`;
+}
