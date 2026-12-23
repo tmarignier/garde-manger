@@ -1,7 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { normalizeText } from '../shared/products.ts';
 import type { ErrorResponse } from '../shared/types.ts';
 
 const MAX_BODY_BYTES = 1024 * 1024;
+// More than any real list of products, to bound the work of one request.
+const MAX_IDS = 10_000;
 
 // An error that is sent to the client with its status code and message.
 export class HttpError extends Error {
@@ -52,6 +55,42 @@ export function readString(body: Record<string, unknown>, key: string): string {
     throw new HttpError(400, `Missing or invalid field: ${key}`);
   }
   return value;
+}
+
+// Reads a text field, trimmed.
+export function readText(body: Record<string, unknown>, key: string, maxLength: number, allowEmpty = false): string {
+  const text = normalizeText(readString(body, key), maxLength, allowEmpty);
+  if (text === null) {
+    throw new HttpError(400, `Invalid ${key}`);
+  }
+  return text;
+}
+
+function isId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+// Reads a list of ids, without duplicates. Returns undefined when the field is
+// missing.
+export function readIds(body: Record<string, unknown>, key: string): number[] | undefined {
+  const value = body[key];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value) || value.length > MAX_IDS || !value.every(isId)) {
+    throw new HttpError(400, `Missing or invalid field: ${key}`);
+  }
+  return [...new Set(value)];
+}
+
+// Reads the :id of a path; `notFound` is the message of the 404 for an id that
+// cannot exist.
+export function readId(params: Record<string, string>, notFound: string): number {
+  const id = Number(params['id']);
+  if (!isId(id)) {
+    throw new HttpError(404, notFound);
+  }
+  return id;
 }
 
 export function sendJson(

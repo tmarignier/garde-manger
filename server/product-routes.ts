@@ -24,8 +24,9 @@ import type {
   ShopLink,
   UpdateProductRequest,
 } from '../shared/types.ts';
+import { crateExists } from './crates.ts';
 import { transaction } from './database.ts';
-import { HttpError, readObject, readString } from './http.ts';
+import { HttpError, readId, readIds, readObject, readString, readText } from './http.ts';
 import {
   FREQUENT_DAYS,
   findProductSnapshot,
@@ -49,14 +50,6 @@ import {
 } from './products.ts';
 import { created, currentUser, noContent, ok } from './router.ts';
 import type { Route } from './router.ts';
-
-function readText(body: Record<string, unknown>, key: string, maxLength: number, allowEmpty = false): string {
-  const text = normalizeText(readString(body, key), maxLength, allowEmpty);
-  if (text === null) {
-    throw new HttpError(400, `Invalid ${key}`);
-  }
-  return text;
-}
 
 function readQuantity(body: Record<string, unknown>, key: string): number {
   const value = body[key];
@@ -113,15 +106,14 @@ function readProductRequest(db: DatabaseSync, rawBody: unknown): UpdateProductRe
   if (shopLinks !== undefined) {
     product.shopLinks = shopLinks;
   }
-  return product;
-}
-
-function readId(params: Record<string, string>, notFound: string): number {
-  const id = Number(params['id']);
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    throw new HttpError(404, notFound);
+  const crateIds = readIds(body, 'crateIds');
+  if (crateIds !== undefined) {
+    if (!crateIds.every((id) => crateExists(db, id))) {
+      throw new HttpError(400, 'Missing or invalid field: crateIds');
+    }
+    product.crateIds = crateIds;
   }
-  return id;
+  return product;
 }
 
 function readProductId(params: Record<string, string>): number {

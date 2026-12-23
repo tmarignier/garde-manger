@@ -75,6 +75,40 @@ export type CategoryRequest = {
   name: string;
 };
 
+// A crate products are stored in at home. The position is its order when
+// counting what is left.
+export type Crate = {
+  id: number;
+  name: string;
+  position: number;
+};
+
+export type CrateResponse = {
+  crate: Crate;
+};
+
+// GET /api/crates and PUT /api/crates/order.
+export type CratesResponse = {
+  crates: Crate[];
+};
+
+// POST /api/crates and PUT /api/crates/:id.
+export type CrateRequest = {
+  name: string;
+};
+
+// PUT /api/crates/order: every crate, in its new order.
+export type CrateOrderRequest = {
+  crateIds: number[];
+};
+
+// PUT /api/crates/:id/products: the products put in the crate and those taken
+// out of it.
+export type CrateProductsRequest = {
+  add: number[];
+  remove: number[];
+};
+
 // A product's page on an online shop. The label tells references apart
 // ('Barilla 500 g'); it may be empty when the product has a single one.
 export type ShopLink = {
@@ -93,6 +127,8 @@ export type Product = {
   // The product's pages on an online shop (La Fourche, a drive…), opened from
   // the shopping list to add it to the cart: one per brand or size bought.
   shopLinks: ShopLink[];
+  // The crates the product is stored in.
+  crateIds: number[];
   // The name of the last person who changed the product, null when their
   // account was deleted.
   updatedByName: string | null;
@@ -117,6 +153,8 @@ export type ProductRequest = {
   targetQuantity: number | null;
   // Left out, a new product has no link and an edited one keeps its links.
   shopLinks?: ShopLink[];
+  // Left out, a new product is in no crate and an edited one stays where it is.
+  crateIds?: number[];
 };
 
 // PUT /api/products/:id. Without quantity, the stock is left as it is, so that

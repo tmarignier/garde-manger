@@ -129,6 +129,7 @@ describe('products API', () => {
         minQuantity: 1,
         targetQuantity: 4,
         shopLinks: [],
+        crateIds: [],
         updatedByName: 'Léa',
         updatedAt: '',
       },

@@ -29,6 +29,7 @@ function product(id: number, name: string, categoryId: number | null, quantity =
     minQuantity,
     targetQuantity: null,
     shopLinks: [],
+    crateIds: [],
     updatedByName: 'Léa',
     updatedAt: '2026-10-09T20:00:00.000Z',
   };
