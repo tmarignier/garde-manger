@@ -227,6 +227,7 @@ client/                 compilé par tsc vers public/js/client/
   dom.ts                petites fonctions pour construire l'interface
   format.ts             formats français des quantités, heures et jours
   views/                écrans (installation, connexion, compte, comptes, stock, historique d'un produit, courses)
+                        et parties d'écran (formulaire de produit, liens de commande, catégories, filtres)
 shared/
   types.ts              types partagés entre serveur et interface
   accounts.ts           règles des comptes (longueur du nom et du mot de passe), communes aux deux
