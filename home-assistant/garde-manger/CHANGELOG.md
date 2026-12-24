@@ -2,7 +2,7 @@
 
 ## 3.0.1
 
-- Dans l'historique d'un produit, la note « Les modifications faites avant la version 1.3.0… » ne chevauche plus la dernière ligne.
+- L'historique d'un produit n'affiche plus la note « Les modifications faites avant la version 1.3.0 de l'application ne sont pas connues. »
 
 ## 3.0.0
 

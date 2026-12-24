@@ -52,7 +52,7 @@ product_events            historique des modifications des produits
 - Table `STRICT`, comme les autres. `changes` est une liste JSON `[{ "field": "minQuantity", "before": 2, "after": 3 }]`, relue côté serveur comme `unknown` puis validé.
 - **Pas de clé étrangère vers `products`** : sinon la suppression d'un produit effacerait (ou bloquerait) son historique.
 - **Un identifiant de produit n'est jamais réutilisé** : SQLite peut redonner l'identifiant du dernier produit supprimé au produit suivant, qui hériterait alors de son historique. Un nouveau produit prend donc un identifiant plus grand que tous ceux des produits et de l'historique.
-- **Pas de reprise du passé** : les modifications faites avant la mise à jour n'existent nulle part. L'historique d'un produit commence à l'installation de la version 1.3.0, et l'écran le dit (« Les modifications faites avant la version 1.3.0 de l'application ne sont pas connues »).
+- **Pas de reprise du passé** : les modifications faites avant la mise à jour n'existent nulle part. L'historique d'un produit commence à l'installation de la version 1.3.0, et l'écran le disait (« Les modifications faites avant la version 1.3.0 de l'application ne sont pas connues ») jusqu'à la version 3.0.1, qui a retiré cette note à la demande de la famille.
 
 ### Volume
 

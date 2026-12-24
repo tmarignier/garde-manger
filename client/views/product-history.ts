@@ -82,15 +82,9 @@ function byDay(groups: readonly ProductEventGroup[]): { day: string; groups: Pro
   return days;
 }
 
-// Said once every event is shown: changes made before the history existed
-// are not known.
+// Said once every event is shown, when there is none.
 function startNote(events: readonly ProductEvent[]): string {
-  if (events.length === 0) {
-    return 'Aucune modification enregistrée pour l’instant.';
-  }
-  return events.at(-1)?.kind === 'created'
-    ? ''
-    : 'Les modifications faites avant la version 1.3.0 de l’application ne sont pas connues.';
+  return events.length === 0 ? 'Aucune modification enregistrée pour l’instant.' : '';
 }
 
 function eventItem(group: ProductEventGroup): HTMLLIElement {
@@ -122,6 +116,7 @@ export function productHistory(product: Product): HTMLElement {
     );
     more.hidden = !hasMore;
     note.textContent = hasMore ? '' : startNote(events);
+    note.hidden = note.textContent === '';
   }
 
   async function load(): Promise<void> {
