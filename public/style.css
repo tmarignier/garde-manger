@@ -514,6 +514,12 @@ button.step {
   font-size: 0.8125rem;
 }
 
+/* The generic hint margin pulls it up under a field; here it follows the
+   last line of the history. */
+.product-history .hint {
+  margin: 0.75rem 0 0;
+}
+
 .product-meta button.link {
   padding: 0;
   font-size: inherit;
