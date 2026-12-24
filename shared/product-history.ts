@@ -13,6 +13,8 @@ export type ProductSnapshot = {
 
 export type ProductEventFields = Pick<ProductEvent, 'quantityBefore' | 'quantityAfter' | 'changes'>;
 
+// 'adjusted' was recorded by the + and − buttons, removed in version 3.1.0: it is
+// kept to show the older history.
 export const PRODUCT_EVENT_KINDS: readonly ProductEventKind[] = [
   'created',
   'adjusted',
@@ -65,7 +67,7 @@ function direction(event: ProductEvent): number {
   return Math.sign((event.quantityAfter ?? 0) - (event.quantityBefore ?? 0));
 }
 
-// Groups the + or − made in a row by the same person in the same direction,
+// Groups the + or − (before version 3.1.0) made in a row by the same person in the same direction,
 // each within GROUP_WINDOW_MS of the previous one: three taps on − read as
 // "−3 (3 fois)". Events come newest first, and so do the groups.
 export function groupEvents(events: readonly ProductEvent[]): ProductEventGroup[] {

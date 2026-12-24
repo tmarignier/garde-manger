@@ -87,9 +87,9 @@ Jusqu'à la version 2.1.4, l'application avait ses propres comptes. La migration
 
 ## Utilisation à plusieurs
 
-- Les modifications de quantité sont envoyées comme des **variations** (« +1 », « −1 ») plutôt que comme une valeur absolue. Si deux personnes retirent un paquet en même temps, les deux retraits sont bien comptés.
-- La quantité en stock n'est jamais négative. Le bouton `−` est désactivé à 0, et si deux personnes retirent le dernier paquet en même temps, le serveur s'arrête à 0 au lieu de refuser la variation.
-- Modifier la fiche d'un produit sans toucher à sa quantité n'envoie pas la quantité : un `+` ou un `−` fait entre-temps sur un autre appareil n'est pas écrasé.
+- Le stock ne change que par un inventaire terminé, des achats validés ou une correction dans la fiche d'un produit. Valider un achat envoie la quantité **ajoutée** plutôt que le nouveau total : les achats validés en même temps par deux personnes sont tous comptés.
+- La quantité en stock n'est jamais négative.
+- Modifier la fiche d'un produit sans toucher à sa quantité n'envoie pas la quantité : un achat validé entre-temps sur un autre appareil n'est pas écrasé.
 - Les quantités acceptent les décimales (par exemple 1,5 kg), arrondies à trois chiffres après la virgule.
 - L'interface recharge les données quand on revient sur l'application et après chaque modification. Pas de temps réel dans la première version.
 
@@ -172,19 +172,19 @@ Avant les courses, la famille compte ce qu'il reste, caisse par caisse.
 
 - Les articles cochés et les quantités réellement achetées sont **enregistrés sur le serveur** dès qu'on les touche, et partagés par toute la famille jusqu'à la validation. On peut donc cocher en passant la commande d'un drive, puis valider à la livraison, depuis un autre téléphone ou un autre jour. L'écran recharge la liste quand il redevient visible, ce qui montre les coches faites ailleurs.
 - Un produit coché reste dans la liste jusqu'à la validation, même s'il n'en manque plus entre-temps (quelqu'un en a trouvé à la maison) : il a été commandé ou mis dans le panier, son achat doit être enregistré. Décoché, il quitte la liste s'il n'en manque plus.
-- Valider envoie en une fois les quantités achetées et les articles ponctuels cochés. Les quantités s'ajoutent au stock du moment, comme un `+` : un changement fait à la maison pendant les courses est conservé. Les coches des produits validés et les articles ponctuels validés sont retirés. Tout est enregistré dans une seule transaction.
+- Valider envoie en une fois les quantités achetées et les articles ponctuels cochés. Les quantités s'ajoutent au stock du moment : un changement fait à la maison pendant les courses est conservé. Les coches des produits validés et les articles ponctuels validés sont retirés. Tout est enregistré dans une seule transaction.
 - Un produit ou un article ponctuel supprimé entre-temps est ignoré à la validation ; la coche d'un produit supprimé disparaît avec lui.
 - Jusqu'à la version 1.5.1, les coches restaient sur l'appareil (`localStorage`). À la première ouverture de l'écran Courses avec une version plus récente, celles qui y restent sont envoyées au serveur, puis effacées de l'appareil.
 - La quantité achetée est proposée par défaut et se modifie avant de valider (par exemple un lot de six au lieu de quatre paquets).
 
 ### Historique des produits
 
-- Chaque modification réelle d'un produit enregistre un événement : création, `+` ou `−`, inventaire, achat validé, fiche modifiée, suppression. Il garde l'auteur, l'heure, la quantité avant et après, et les champs de la fiche changés. Rien n'est enregistré si rien ne change (un `−` à 0, une fiche enregistrée sans modification).
+- Chaque modification réelle d'un produit enregistre un événement : création, inventaire, achat validé, fiche modifiée, suppression. Il garde l'auteur, l'heure, la quantité avant et après, et les champs de la fiche changés. Rien n'est enregistré si rien ne change (une fiche enregistrée sans modification).
 - L'événement est écrit dans la même transaction que la modification : l'un n'existe pas sans l'autre.
 - Les noms (produit, auteur, catégorie) sont copiés au moment de l'événement : renommer une personne ou une catégorie ne réécrit pas le passé.
 - L'historique d'un produit supprimé est gardé. Un identifiant de produit n'est donc jamais réutilisé : un nouveau produit prend un identifiant plus grand que tous ceux des produits et de l'historique.
 - L'historique est gardé sans limite (quelques Mo par an). Il commence avec la version 1.3.0 : les modifications plus anciennes ne sont pas connues.
-- En base, chaque appui sur `+` ou `−` est un événement ; l'écran regroupe ceux d'une même personne, dans le même sens et à moins de 5 minutes d'intervalle (« −3 (3 fois) »).
+- Jusqu'à la version 3.0.1, l'écran Stock avait des boutons `+` et `−`. Chaque appui reste un événement (`adjusted`) dans l'historique ; l'écran regroupe ceux d'une même personne, dans le même sens et à moins de 5 minutes d'intervalle (« −3 (3 fois) »).
 - La conception et ses choix sont dans [conception/historique-produits.md](conception/historique-produits.md).
 
 ### Migrations
@@ -202,8 +202,6 @@ Les tables sont déclarées `STRICT` (SQLite vérifie le type de chaque valeur) 
 | `POST` | `/api/products` | Ajouter un produit |
 | `PUT` | `/api/products/:id` | Modifier un produit |
 | `DELETE` | `/api/products/:id` | Supprimer un produit |
-| `POST` | `/api/products/:id/adjust` | Ajuster la quantité (`{ "delta": -1 }`) |
-| `GET` | `/api/products/frequent` | Produits les plus utilisés : ajustés avec `+` ou `−` au moins deux fois dans les 30 derniers jours, les 15 premiers, du plus ajusté au moins ajusté : `{ "productIds": [3, 12] }` |
 | `GET` | `/api/products/:id/history` | Historique du produit, 50 événements à la fois, du plus récent au plus ancien (`?before=<id>` pour les suivants) : `{ "events": [...], "hasMore": true }`. Fonctionne aussi pour un produit supprimé |
 | `GET` | `/api/shopping-list` | Obtenir la liste de courses calculée |
 | `PUT` | `/api/shopping-list/checks/:productId` | Cocher un produit, ou changer sa quantité achetée (`{ "quantity": 6 }`) |

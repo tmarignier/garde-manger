@@ -48,16 +48,11 @@ describe('products API', () => {
     return (response.body as { product: Product }).product;
   }
 
-  async function adjust(device: Device, id: number, delta: unknown): Promise<{ status: number; product: Product }> {
-    const response = await device.request('POST', `/api/products/${id}/adjust`, { delta });
-    return { status: response.status, product: (response.body as { product: Product }).product };
-  }
-
   it('requires a session', async () => {
     const anonymous = new Device(thibault.baseUrl, null);
     assert.equal((await anonymous.request('GET', '/api/products')).status, 401);
     assert.equal((await anonymous.request('GET', '/api/categories')).status, 401);
-    assert.equal((await anonymous.request('POST', '/api/products/1/adjust', { delta: 1 })).status, 401);
+    assert.equal((await anonymous.request('PUT', '/api/products/1', {})).status, 401);
   });
 
   it('adds categories at the end of the list and refuses duplicates', async () => {
@@ -185,13 +180,15 @@ describe('products API', () => {
 
   it('keeps the stock when an edit does not send the quantity', async () => {
     const created = await createProduct(thibault, { quantity: 2 });
-    await adjust(lea, created.id, -1);
+    // Two packets are bought while the form is open.
+    const purchase = { purchases: [{ productId: created.id, quantity: 2 }], extraItemIds: [] };
+    assert.equal((await lea.request('POST', '/api/shopping-list/purchases', purchase)).status, 200);
     const { quantity: _quantity, ...fields } = created;
     const response = await thibault.request('PUT', `/api/products/${created.id}`, { ...fields, name: 'Spaghetti' });
     assert.equal(response.status, 200);
     const updated = (response.body as { product: Product }).product;
     assert.equal(updated.name, 'Spaghetti');
-    assert.equal(updated.quantity, 1);
+    assert.equal(updated.quantity, 4);
   });
 
   it('saves, keeps and removes the links to the product on online shops', async () => {
@@ -239,38 +236,5 @@ describe('products API', () => {
     assert.equal((await lea.request('DELETE', `/api/products/${created.id}`)).status, 404);
     assert.deepEqual((await thibault.request('GET', '/api/products')).body, { products: [] });
     assert.equal((await thibault.request('DELETE', '/api/products/abc')).status, 404);
-  });
-
-  it('adjusts quantities by a delta and records who did it', async () => {
-    const created = await createProduct(thibault, { quantity: 2 });
-    const removed = await adjust(lea, created.id, -1);
-    assert.equal(removed.status, 200);
-    assert.equal(removed.product.quantity, 1);
-    assert.equal(removed.product.updatedByName, 'Léa');
-    assert.equal((await adjust(thibault, created.id, 1)).product.quantity, 2);
-  });
-
-  it('counts adjustments sent at the same time', async () => {
-    const created = await createProduct(thibault, { quantity: 10 });
-    await Promise.all([adjust(thibault, created.id, -1), adjust(lea, created.id, -1), adjust(lea, created.id, -1)]);
-    const list = await thibault.request('GET', '/api/products');
-    assert.equal((list.body as { products: Product[] }).products[0]?.quantity, 7);
-  });
-
-  it('keeps the quantity at zero when removing from an empty stock', async () => {
-    const created = await createProduct(thibault, { quantity: 0 });
-    const response = await adjust(lea, created.id, -1);
-    assert.equal(response.status, 200);
-    assert.equal(response.product.quantity, 0);
-    // Nothing changed, so the product is not marked as changed by Léa.
-    assert.equal(response.product.updatedByName, 'Thibault');
-  });
-
-  it('validates adjustments', async () => {
-    const created = await createProduct(thibault);
-    for (const delta of [0, '1', null, 1e9]) {
-      assert.equal((await adjust(thibault, created.id, delta)).status, 400, String(delta));
-    }
-    assert.equal((await adjust(thibault, 999, 1)).status, 404);
   });
 });

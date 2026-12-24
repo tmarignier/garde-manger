@@ -37,7 +37,7 @@ Objectif : tenir l'inventaire à jour.
 - Catégories : liste et ajout.
 - Produits : ajout, modification, suppression, avec nom, catégorie, unité, quantité, seuil minimum et quantité cible.
 - Liste des produits regroupés par catégorie, avec recherche par nom.
-- Boutons `+` et `−` qui envoient une variation de quantité.
+- Boutons `+` et `−` qui envoient une variation de quantité (retirés dans la version 3.1.0 : l'inventaire avant les courses les remplace).
 - Affichage de la dernière personne qui a modifié le produit.
 
 Terminé quand : on peut saisir le contenu de ses placards et ajuster les quantités depuis le téléphone.

@@ -294,7 +294,7 @@ button.chip[aria-pressed='true'] {
   border-bottom: 1px solid var(--border);
 }
 
-/* One line per product: name, quantity, then the + and − buttons. */
+/* One line per product: name, then quantity. */
 .product-row {
   display: flex;
   gap: 0.75rem;

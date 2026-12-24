@@ -145,26 +145,16 @@ describe('isOutOfStock', () => {
 });
 
 describe('matchesStockFilter', () => {
-  it('keeps the products to buy again, those out of stock, or a category', () => {
+  it('keeps the products to buy again, or a category', () => {
     const riz = product(1, 'Riz', 1, 1, 2);
     const sel = product(2, 'Sel', 2, 0, 0);
     const sucre = product(3, 'Sucre', 1, 3, 1);
     assert.equal(matchesStockFilter(riz, 'low'), true);
     assert.equal(matchesStockFilter(sel, 'low'), false);
     assert.equal(matchesStockFilter(sucre, 'low'), false);
-    assert.equal(matchesStockFilter(riz, 'out'), false);
-    assert.equal(matchesStockFilter(sel, 'out'), true);
     assert.equal(matchesStockFilter(sucre, 1), true);
     assert.equal(matchesStockFilter(sel, 1), false);
     assert.equal(matchesStockFilter(sel, 'all'), true);
-  });
-
-  it('keeps the frequent products given by their ids', () => {
-    const riz = product(1, 'Riz', 1, 1, 2);
-    const sel = product(2, 'Sel', 2, 0, 0);
-    assert.equal(matchesStockFilter(riz, 'frequent', new Set([1])), true);
-    assert.equal(matchesStockFilter(sel, 'frequent', new Set([1])), false);
-    assert.equal(matchesStockFilter(riz, 'frequent'), false);
   });
 
   it('keeps the products without an online order link', () => {

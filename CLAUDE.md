@@ -58,7 +58,7 @@ Vocabulaire du domaine, à utiliser partout pour rester cohérent :
 | quantité voulue | `wantedQuantity` |
 | inventaire | `inventory` |
 | unité | `unit` |
-| variation de quantité | `adjustment` (`delta`) |
+| variation de quantité (achat) | `adjustment` (`delta`) |
 | liste de courses | `shoppingList` |
 | article ponctuel | `extraItem` |
 | achat | `purchase` |

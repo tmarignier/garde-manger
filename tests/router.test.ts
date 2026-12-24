@@ -12,7 +12,7 @@ describe('matchPath', () => {
   });
 
   it('extracts and decodes named parameters', () => {
-    assert.deepEqual(matchPath('/api/products/:id/adjust', '/api/products/42/adjust'), { id: '42' });
+    assert.deepEqual(matchPath('/api/products/:id/history', '/api/products/42/history'), { id: '42' });
     assert.deepEqual(matchPath('/api/categories/:name', '/api/categories/%C3%A9pices'), { name: 'épices' });
   });
 

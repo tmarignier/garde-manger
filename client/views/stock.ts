@@ -1,11 +1,4 @@
-import {
-  adjustProduct,
-  errorMessage,
-  listCategories,
-  listCrates,
-  listFrequentProductIds,
-  listProducts,
-} from '../api.ts';
+import { errorMessage, listCategories, listCrates, listProducts } from '../api.ts';
 import {
   groupProducts,
   hasShopLink,
@@ -91,13 +84,13 @@ function formatUpdate(product: Product): string {
   return product.updatedByName === null ? `Modifié ${day}` : `Modifié par ${product.updatedByName} ${day}`;
 }
 
-// The stock screen: products grouped by category, search and quick + and −
-// buttons. The product form and the category settings have their own files.
+// The stock screen: products grouped by category, search and filters.
+// The quantities come from the last count and the purchases since. The product
+// form and the category settings have their own files.
 export function stockView(): HTMLElement {
   let products: Product[] = [];
   let categories: Category[] = [];
   let crates: Crate[] = [];
-  let frequentIds: ReadonlySet<number> = new Set();
   let loaded = false;
 
   const search = h('input', {
@@ -118,18 +111,10 @@ export function stockView(): HTMLElement {
   const list = h('div', { class: 'stock' });
   const collapsed = loadCollapsed();
   const categorySettings = categoryManager(refresh);
-  const items = new Map<number, HTMLLIElement>();
 
   async function refresh(): Promise<void> {
     try {
-      let frequent: number[];
-      [products, categories, crates, frequent] = await Promise.all([
-        listProducts(),
-        listCategories(),
-        listCrates(),
-        listFrequentProductIds(),
-      ]);
-      frequentIds = new Set(frequent);
+      [products, categories, crates] = await Promise.all([listProducts(), listCategories(), listCrates()]);
       loaded = true;
       render();
     } catch (error) {
@@ -143,14 +128,13 @@ export function stockView(): HTMLElement {
   }
 
   function render(): void {
-    items.clear();
     if (loaded) {
-      filter.update(categories, products, frequentIds);
+      filter.update(categories, products);
     }
     const query = search.value.trim();
     const current = filter.value();
     const shown = products.filter(
-      (product) => matchesStockFilter(product, current, frequentIds) && matchesSearch(product, query, categoryNameOf(product)),
+      (product) => matchesStockFilter(product, current) && matchesSearch(product, query, categoryNameOf(product)),
     );
     const groups = groupProducts(shown, categories);
     // Left empty when nothing is shown: the list then says why.
@@ -221,13 +205,9 @@ export function stockView(): HTMLElement {
       const text =
         current === 'low'
           ? 'Rien à racheter : il ne manque rien.'
-          : current === 'out'
-            ? 'Aucun produit en rupture.'
-            : current === 'frequent'
-              ? 'Aucun produit fréquent pour l’instant.'
-              : current === 'nolink'
-                ? 'Tous les produits ont un lien de commande.'
-                : 'Aucun produit dans cette catégorie.';
+          : current === 'nolink'
+            ? 'Tous les produits ont un lien de commande.'
+            : 'Aucun produit dans cette catégorie.';
       return [h('p', { class: 'message' }, text)];
     }
     if (current !== 'all' && products.some((product) => matchesSearch(product, query, categoryNameOf(product)))) {
@@ -243,23 +223,9 @@ export function stockView(): HTMLElement {
     return [h('p', { class: 'message' }, `Aucun produit ne correspond à « ${query} ».`), add];
   }
 
-  function replaceProduct(product: Product): void {
-    products = products.map((existing) => (existing.id === product.id ? product : existing));
-    items.get(product.id)?.replaceWith(productItem(product));
-    // Updates the counts of the chips; the list itself is left as is, so that
-    // a product does not vanish under the thumb when it leaves the filter.
-    filter.update(categories, products, frequentIds);
-  }
-
   function productItem(product: Product): HTMLLIElement {
     const unit = product.unit === '' ? '' : ` ${product.unit}`;
     const nameButton = h('button', { type: 'button', class: 'link product-name' }, product.name);
-    const minus = h(
-      'button',
-      { type: 'button', class: 'step', 'aria-label': `Retirer 1 : ${product.name}`, disabled: product.quantity <= 0 },
-      '−',
-    );
-    const plus = h('button', { type: 'button', class: 'step', 'aria-label': `Ajouter 1 : ${product.name}` }, '+');
     // Shows the product's form or its history under it, or closes what is open.
     const editSlot = h('div');
     function toggle(content: 'form' | 'history'): void {
@@ -302,27 +268,9 @@ export function stockView(): HTMLElement {
               ? h('span', { class: 'badge low' }, 'à racheter')
               : null,
         ),
-        h('div', { class: 'stepper' }, minus, plus),
       ),
       editSlot,
     );
-    items.set(product.id, item);
-
-    function adjust(delta: number): void {
-      minus.disabled = true;
-      plus.disabled = true;
-      void (async () => {
-        try {
-          replaceProduct(await adjustProduct(product.id, delta));
-        } catch (error) {
-          message.show(errorMessage(error, { 404: `« ${product.name} » a été supprimé entre-temps.` }));
-          await refresh();
-        }
-      })();
-    }
-
-    minus.addEventListener('click', () => adjust(-1));
-    plus.addEventListener('click', () => adjust(1));
     nameButton.addEventListener('click', () => toggle('form'));
     return item;
   }
