@@ -5,6 +5,7 @@ import type { Category, Product, ShopLink } from './types.ts';
 
 export const PRODUCT_NAME_MAX_LENGTH = 100;
 export const CATEGORY_NAME_MAX_LENGTH = 50;
+export const CRATE_NAME_MAX_LENGTH = 50;
 export const UNIT_MAX_LENGTH = 30;
 export const QUANTITY_MAX = 1_000_000;
 export const SHOP_URL_MAX_LENGTH = 2000;

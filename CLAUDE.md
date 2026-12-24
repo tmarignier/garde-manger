@@ -53,6 +53,7 @@ Vocabulaire du domaine, à utiliser partout pour rester cohérent :
 |---|---|
 | produit | `product` |
 | catégorie | `category` |
+| caisse (où des produits sont rangés) | `crate` |
 | quantité | `quantity` |
 | seuil minimum | `minQuantity` |
 | quantité cible | `targetQuantity` |

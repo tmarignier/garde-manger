@@ -7,7 +7,7 @@ import {
   isValidTarget,
   parseQuantity,
 } from '../../shared/products.ts';
-import type { Category, Product, ProductRequest } from '../../shared/types.ts';
+import type { Category, Crate, Product, ProductRequest } from '../../shared/types.ts';
 import { field, h, messageLine, whileSubmitting } from '../dom.ts';
 import { formatQuantity } from '../format.ts';
 import { shopLinksEditor } from './shop-links-editor.ts';
@@ -19,6 +19,7 @@ export type ProductFormOptions = {
   // The categories as the screen knows them now: they may be reloaded while
   // the form is open.
   categories: () => readonly Category[];
+  crates: readonly Crate[];
   onCategoryCreated: (category: Category) => void;
   close: () => void;
   // Says on the screen what was done, since the form then closes.
@@ -89,6 +90,10 @@ export function productForm(product: Product | null, options: ProductFormOptions
   const minQuantity = quantityInput('min-quantity', product?.minQuantity ?? 1, true);
   const targetQuantity = quantityInput('target-quantity', product?.targetQuantity ?? null, false);
   const shopLinks = shopLinksEditor(product?.shopLinks ?? [], options.addLink === true);
+  const crateBoxes = options.crates.map((crate) => ({
+    crate,
+    input: h('input', { type: 'checkbox', checked: product?.crateIds.includes(crate.id) }),
+  }));
   const formMessage = messageLine();
   const cancel = h('button', { type: 'button', class: 'secondary' }, 'Annuler');
   const remove = product === null ? null : h('button', { type: 'button', class: 'danger' }, 'Supprimer');
@@ -101,6 +106,14 @@ export function productForm(product: Product | null, options: ProductFormOptions
     field('Nom', name),
     h('label', { class: 'field' }, h('span', {}, 'Catégorie'), category),
     newCategoryField,
+    crateBoxes.length === 0
+      ? null
+      : h(
+          'fieldset',
+          { class: 'crates-field' },
+          h('legend', {}, 'Caisses'),
+          ...crateBoxes.map(({ crate, input }) => h('label', { class: 'checkbox' }, input, crate.name)),
+        ),
     field('Unité', unit),
     h('datalist', { id: unitListId }, ...UNIT_SUGGESTIONS.map((suggestion) => h('option', { value: suggestion }))),
     h('p', { class: 'hint' }, 'Par exemple : paquets, boîtes, kg. Laisser vide pour compter à l’unité.'),
@@ -156,6 +169,8 @@ export function productForm(product: Product | null, options: ProductFormOptions
     // An untouched quantity is not sent, so that a + or − made meanwhile on
     // another device is kept.
     const quantityChanged = product === null || quantity.value !== quantity.defaultValue;
+    // Likewise, untouched crates are not sent.
+    const cratesChanged = crateBoxes.some(({ input }) => input.checked !== input.defaultChecked);
     void whileSubmitting(form, async () => {
       try {
         const request: ProductRequest = {
@@ -166,6 +181,9 @@ export function productForm(product: Product | null, options: ProductFormOptions
           minQuantity: minQuantityValue,
           targetQuantity: targetValue,
           shopLinks: shopLinksValue,
+          ...(cratesChanged
+            ? { crateIds: crateBoxes.filter(({ input }) => input.checked).map(({ crate }) => crate.id) }
+            : {}),
         };
         if (product === null) {
           const saved = await createProduct(request);

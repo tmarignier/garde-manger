@@ -112,6 +112,24 @@ export const migrations: readonly string[] = [
 
   CREATE INDEX shop_links_product_id ON shop_links (product_id, position);
   `,
+  // The crates products are stored in at home, to count what is left crate by
+  // crate. A product can be in several crates.
+  `
+  CREATE TABLE crates (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL UNIQUE,
+    position INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE product_crates (
+    product_id INTEGER NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    crate_id INTEGER NOT NULL REFERENCES crates (id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, crate_id)
+  ) STRICT, WITHOUT ROWID;
+
+  CREATE INDEX product_crates_crate_id ON product_crates (crate_id);
+  `,
 ];
 
 export function getSchemaVersion(db: DatabaseSync): number {

@@ -60,3 +60,16 @@ export async function whileSubmitting(form: HTMLFormElement, action: () => Promi
     }
   }
 }
+
+// Reloads a screen when the app comes back to the front: other family members
+// may have changed the data meanwhile. Stops once the screen is closed.
+export function reloadOnReturn(view: HTMLElement, refresh: () => Promise<void>): void {
+  function onVisible(): void {
+    if (!view.isConnected) {
+      document.removeEventListener('visibilitychange', onVisible);
+    } else if (document.visibilityState === 'visible') {
+      void refresh();
+    }
+  }
+  document.addEventListener('visibilitychange', onVisible);
+}

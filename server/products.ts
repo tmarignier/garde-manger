@@ -96,7 +96,36 @@ function setShopLinks(db: DatabaseSync, productId: number, links: readonly ShopL
   links.forEach((link, position) => insert.run(productId, position, link.label, link.url));
 }
 
-function rowToProduct(row: unknown, shopLinks: Map<number, ShopLink[]>): Product {
+// The ids of the crates of every product, or of one product, in crate order.
+function listCrateIds(db: DatabaseSync, productId: number | null = null): Map<number, number[]> {
+  const rows = db
+    .prepare(
+      `SELECT product_crates.product_id, product_crates.crate_id
+       FROM product_crates JOIN crates ON crates.id = product_crates.crate_id
+       WHERE ? IS NULL OR product_crates.product_id = ?
+       ORDER BY crates.position, crates.id`,
+    )
+    .all(productId, productId);
+  const byProductId = new Map<number, number[]>();
+  for (const row of rows) {
+    if (!isRecord(row) || typeof row['product_id'] !== 'number' || typeof row['crate_id'] !== 'number') {
+      throw new Error('Unexpected product crate row');
+    }
+    byProductId.set(row['product_id'], [...(byProductId.get(row['product_id']) ?? []), row['crate_id']]);
+  }
+  return byProductId;
+}
+
+// Replaces the crates of a product. Call it in a transaction.
+function setProductCrates(db: DatabaseSync, productId: number, crateIds: readonly number[]): void {
+  db.prepare('DELETE FROM product_crates WHERE product_id = ?').run(productId);
+  const insert = db.prepare('INSERT INTO product_crates (product_id, crate_id) VALUES (?, ?)');
+  for (const crateId of crateIds) {
+    insert.run(productId, crateId);
+  }
+}
+
+function rowToProduct(row: unknown, shopLinks: Map<number, ShopLink[]>, crateIds: Map<number, number[]>): Product {
   if (
     !isRecord(row) ||
     typeof row['id'] !== 'number' ||
@@ -120,6 +149,7 @@ function rowToProduct(row: unknown, shopLinks: Map<number, ShopLink[]>): Product
     minQuantity: row['min_quantity'],
     targetQuantity: row['target_quantity'],
     shopLinks: shopLinks.get(row['id']) ?? [],
+    crateIds: crateIds.get(row['id']) ?? [],
     updatedByName: row['updated_by_name'],
     updatedAt: row['updated_at'],
   };
@@ -127,20 +157,21 @@ function rowToProduct(row: unknown, shopLinks: Map<number, ShopLink[]>): Product
 
 export function listProducts(db: DatabaseSync): Product[] {
   const shopLinks = listShopLinks(db);
+  const crateIds = listCrateIds(db);
   return db
     .prepare(`${PRODUCT_SELECT} ORDER BY products.name`)
     .all()
-    .map((row) => rowToProduct(row, shopLinks));
+    .map((row) => rowToProduct(row, shopLinks, crateIds));
 }
 
 export function findProduct(db: DatabaseSync, id: number): Product | null {
   const row: unknown = db.prepare(`${PRODUCT_SELECT} WHERE products.id = ?`).get(id);
-  return row === undefined ? null : rowToProduct(row, listShopLinks(db, id));
+  return row === undefined ? null : rowToProduct(row, listShopLinks(db, id), listCrateIds(db, id));
 }
 
 // The id is never one of a deleted product, which SQLite could otherwise
 // reuse: the new product would inherit the deleted one's history. Call it in a
-// transaction, with the shop links.
+// transaction, with the shop links and the crates.
 export function insertProduct(db: DatabaseSync, product: ProductRequest, userId: number, now = new Date()): Product {
   const result = db
     .prepare(
@@ -162,6 +193,7 @@ export function insertProduct(db: DatabaseSync, product: ProductRequest, userId:
     );
   const id = Number(result.lastInsertRowid);
   setShopLinks(db, id, product.shopLinks ?? []);
+  setProductCrates(db, id, product.crateIds ?? []);
   const created = findProduct(db, id);
   if (created === null) {
     throw new Error('Inserted product not found');
@@ -169,8 +201,8 @@ export function insertProduct(db: DatabaseSync, product: ProductRequest, userId:
   return created;
 }
 
-// Returns false when the product does not exist. Without a quantity or shop
-// links, the stored ones are kept. Call it in a transaction.
+// Returns false when the product does not exist. Without a quantity, shop
+// links or crates, the stored ones are kept. Call it in a transaction.
 export function updateProduct(
   db: DatabaseSync,
   id: number,
@@ -200,6 +232,9 @@ export function updateProduct(
   }
   if (product.shopLinks !== undefined) {
     setShopLinks(db, id, product.shopLinks);
+  }
+  if (product.crateIds !== undefined) {
+    setProductCrates(db, id, product.crateIds);
   }
   return true;
 }

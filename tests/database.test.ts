@@ -18,7 +18,9 @@ describe('openDatabase', () => {
     const db = openDatabase(':memory:');
     assert.deepEqual(tableNames(db), [
       'categories',
+      'crates',
       'extra_items',
+      'product_crates',
       'product_events',
       'products',
       'sessions',
@@ -82,6 +84,17 @@ describe('migrate', () => {
     assert.throws(() => db.exec('INSERT INTO shopping_checks (product_id, quantity) VALUES (999, 1)'), /FOREIGN KEY/);
     db.exec('DELETE FROM products');
     assert.deepEqual(db.prepare('SELECT * FROM shopping_checks').all(), []);
+    db.close();
+  });
+
+  it('keeps existing products, in no crate, when adding crates', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = ON');
+    migrate(db, migrations.slice(0, 7));
+    db.exec("INSERT INTO products (name, quantity, min_quantity) VALUES ('Pâtes', 3, 2)");
+    migrate(db);
+    assert.deepEqual({ ...db.prepare('SELECT name, quantity FROM products').get() }, { name: 'Pâtes', quantity: 3 });
+    assert.deepEqual(db.prepare('SELECT * FROM product_crates').all(), []);
     db.close();
   });
 

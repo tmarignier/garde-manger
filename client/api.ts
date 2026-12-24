@@ -1,6 +1,8 @@
 import { isProductEvent } from '../shared/product-history.ts';
 import type {
   Category,
+  Crate,
+  CrateProductsRequest,
   ChangePasswordRequest,
   CreateUserRequest,
   CredentialsRequest,
@@ -180,6 +182,8 @@ function isProduct(value: unknown): value is Product {
     isNumberOrNull(value['targetQuantity']) &&
     Array.isArray(value['shopLinks']) &&
     value['shopLinks'].every(isShopLink) &&
+    Array.isArray(value['crateIds']) &&
+    value['crateIds'].every((id) => typeof id === 'number') &&
     (value['updatedByName'] === null || typeof value['updatedByName'] === 'string') &&
     typeof value['updatedAt'] === 'string'
   );
@@ -214,6 +218,53 @@ export async function renameCategory(id: number, name: string): Promise<Category
     throw new Error('Unexpected category response');
   }
   return data['category'];
+}
+
+function isCrate(value: unknown): value is Crate {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'number' &&
+    typeof value['name'] === 'string' &&
+    typeof value['position'] === 'number'
+  );
+}
+
+function readCrate(data: unknown): Crate {
+  if (!isRecord(data) || !isCrate(data['crate'])) {
+    throw new Error('Unexpected crate response');
+  }
+  return data['crate'];
+}
+
+function readCrates(data: unknown): Crate[] {
+  if (!isRecord(data) || !Array.isArray(data['crates']) || !data['crates'].every(isCrate)) {
+    throw new Error('Unexpected crates response');
+  }
+  return data['crates'];
+}
+
+export async function listCrates(): Promise<Crate[]> {
+  return readCrates(await request('GET', 'api/crates'));
+}
+
+export async function createCrate(name: string): Promise<Crate> {
+  return readCrate(await request('POST', 'api/crates', { name }));
+}
+
+export async function renameCrate(id: number, name: string): Promise<Crate> {
+  return readCrate(await request('PUT', `api/crates/${id}`, { name }));
+}
+
+export async function deleteCrate(id: number): Promise<void> {
+  await request('DELETE', `api/crates/${id}`);
+}
+
+export async function reorderCrates(crateIds: number[]): Promise<Crate[]> {
+  return readCrates(await request('PUT', 'api/crates/order', { crateIds }));
+}
+
+export async function changeCrateProducts(id: number, change: CrateProductsRequest): Promise<void> {
+  await request('PUT', `api/crates/${id}/products`, change);
 }
 
 export async function listProducts(): Promise<Product[]> {

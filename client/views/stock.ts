@@ -1,4 +1,11 @@
-import { adjustProduct, errorMessage, listCategories, listFrequentProductIds, listProducts } from '../api.ts';
+import {
+  adjustProduct,
+  errorMessage,
+  listCategories,
+  listCrates,
+  listFrequentProductIds,
+  listProducts,
+} from '../api.ts';
 import {
   groupProducts,
   hasShopLink,
@@ -8,9 +15,9 @@ import {
   matchesStockFilter,
   type StockFilter,
 } from '../../shared/products.ts';
-import type { Category, Product } from '../../shared/types.ts';
+import type { Category, Crate, Product } from '../../shared/types.ts';
 import { h, messageLine } from '../dom.ts';
-import { formatQuantity, formatTime } from '../format.ts';
+import { countLabel, formatQuantity, formatTime } from '../format.ts';
 import { categoryFilter } from './category-filter.ts';
 import { categoryManager } from './category-manager.ts';
 import { productForm, type ProductFormOptions } from './product-form.ts';
@@ -74,10 +81,6 @@ function saveCollapsed(collapsed: ReadonlySet<string>): void {
   }
 }
 
-function countLabel(count: number): string {
-  return count === 1 ? '1 produit' : `${count} produits`;
-}
-
 function formatUpdate(product: Product): string {
   const date = new Date(product.updatedAt);
   const time = formatTime(date);
@@ -93,6 +96,7 @@ function formatUpdate(product: Product): string {
 export function stockView(): HTMLElement {
   let products: Product[] = [];
   let categories: Category[] = [];
+  let crates: Crate[] = [];
   let frequentIds: ReadonlySet<number> = new Set();
   let loaded = false;
 
@@ -119,9 +123,10 @@ export function stockView(): HTMLElement {
   async function refresh(): Promise<void> {
     try {
       let frequent: number[];
-      [products, categories, frequent] = await Promise.all([
+      [products, categories, crates, frequent] = await Promise.all([
         listProducts(),
         listCategories(),
+        listCrates(),
         listFrequentProductIds(),
       ]);
       frequentIds = new Set(frequent);
@@ -337,6 +342,7 @@ export function stockView(): HTMLElement {
     return productForm(product, {
       ...options,
       categories: () => categories,
+      crates,
       onCategoryCreated: (category) => {
         categories = [...categories, category];
       },
