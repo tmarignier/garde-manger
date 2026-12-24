@@ -9,8 +9,7 @@ const pasta: ProductSnapshot = {
   categoryName: 'Épicerie',
   unit: 'paquets',
   quantity: 3,
-  minQuantity: 2,
-  targetQuantity: null,
+  wantedQuantity: 2,
 };
 
 describe('productEventFields', () => {
@@ -27,13 +26,12 @@ describe('productEventFields', () => {
   });
 
   it('records only the changed fields, and no quantity when it did not change', () => {
-    assert.deepEqual(productEventFields(pasta, { ...pasta, minQuantity: 3, targetQuantity: 4, categoryName: null }), {
+    assert.deepEqual(productEventFields(pasta, { ...pasta, wantedQuantity: 4, categoryName: null }), {
       quantityBefore: null,
       quantityAfter: null,
       changes: [
         { field: 'categoryName', before: 'Épicerie', after: null },
-        { field: 'minQuantity', before: 2, after: 3 },
-        { field: 'targetQuantity', before: null, after: 4 },
+        { field: 'wantedQuantity', before: 2, after: 4 },
       ],
     });
   });
@@ -54,7 +52,7 @@ describe('productEventFields', () => {
         ['name', 'Pâtes'],
         ['categoryName', 'Épicerie'],
         ['unit', 'paquets'],
-        ['minQuantity', 2],
+        ['wantedQuantity', 2],
       ],
     );
     const deleted = productEventFields(pasta, null);

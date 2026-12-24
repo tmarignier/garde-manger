@@ -4,8 +4,10 @@ import {
   createExtraItem,
   deleteExtraItem,
   errorMessage,
+  getInventory,
   getShoppingList,
   listCategories,
+  listCrates,
   setExtraItemChecked,
   uncheckProduct,
   validatePurchases,
@@ -19,7 +21,9 @@ import {
 } from '../../shared/products.ts';
 import type {
   Category,
+  Crate,
   ExtraItem,
+  Inventory,
   Purchase,
   ShopLink,
   ShoppingListItem,
@@ -78,6 +82,29 @@ function withUnit(quantity: number, unit: string): string {
   return unit === '' ? formatQuantity(quantity) : `${formatQuantity(quantity)} ${unit}`;
 }
 
+// What the list says about the open inventory, with a link to go back to it.
+function inventoryMessage(inventory: Inventory, crates: readonly Crate[]): HTMLElement {
+  const link = (text: string): HTMLAnchorElement => h('a', { href: '#/inventory' }, text);
+  const notice = (text: string, linkText: string): HTMLElement =>
+    h('div', { class: 'notice' }, h('p', {}, text), link(linkText));
+  if (inventory.appliedAt === null) {
+    return notice('Un inventaire est en cours : la liste changera quand il sera terminé.', 'Continuer l’inventaire');
+  }
+  if (inventory.missingCrateIds.length > 0) {
+    const names = inventory.missingCrateIds.map((id) =>
+      id === null ? 'Sans caisse' : (crates.find((crate) => crate.id === id)?.name ?? ''),
+    );
+    return notice(
+      `Pas encore ${names.length > 1 ? 'comptées' : 'comptée'} : ${names.join(', ')}. La liste est peut-être trop longue.`,
+      'Compter ce qui manque',
+    );
+  }
+  if (inventory.pending) {
+    return notice('L’inventaire a été corrigé, mais la liste n’est pas encore refaite.', 'Revenir à l’inventaire');
+  }
+  return h('p', { class: 'summary' }, 'Liste faite d’après l’inventaire. ', link('Corriger l’inventaire'));
+}
+
 // The shopping screen, made to be used with one hand in the shop: tap a row to
 // check it, adjust the bought quantity if needed, then validate to add
 // everything checked to the stock. Checks can also be made while ordering on a
@@ -94,6 +121,7 @@ export function shoppingView(): HTMLElement {
 
   const filter = categoryFilter(render);
   filter.element.classList.add('shopping-chips');
+  const inventoryNote = h('div', {});
   const summary = h('p', { class: 'message' }, 'Chargement…');
   const message = messageLine();
   const products = h('div', { class: 'shopping' });
@@ -122,11 +150,18 @@ export function shoppingView(): HTMLElement {
         loaded = await Promise.all([getShoppingList(), listCategories()]);
       } while (writeCount !== writesBefore);
       categories = loaded[1];
+      await refreshInventoryNote();
       setList(loaded[0]);
       bringBackDeviceChecks();
     } catch (error) {
       message.show(errorMessage(error));
     }
+  }
+
+  // Where the list comes from, which may be a count still to finish.
+  async function refreshInventoryNote(): Promise<void> {
+    const [{ inventory }, crates] = await Promise.all([getInventory(), listCrates()]);
+    inventoryNote.replaceChildren(...(inventory === null ? [] : [inventoryMessage(inventory, crates)]));
   }
 
   // Takes the checks of the family, as the server keeps them.
@@ -194,7 +229,7 @@ export function shoppingView(): HTMLElement {
     const count = list.items.length + list.extraItems.length;
     summary.textContent =
       count === 0
-        ? 'Rien à acheter : tout est au-dessus de son seuil minimum.'
+        ? 'Rien à acheter : il ne manque rien.'
         : count === 1
           ? '1 article à acheter.'
           : `${count} articles à acheter.`;
@@ -394,6 +429,7 @@ export function shoppingView(): HTMLElement {
           'ok',
         );
         setList(updated);
+        await refreshInventoryNote();
       } catch (error) {
         message.show(errorMessage(error));
         updateValidateButton();
@@ -404,6 +440,7 @@ export function shoppingView(): HTMLElement {
   const view = h(
     'section',
     {},
+    inventoryNote,
     summary,
     filter.element,
     message.element,

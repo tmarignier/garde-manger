@@ -3,11 +3,10 @@ import { describe, it } from 'node:test';
 import {
   applyAdjustment,
   groupProducts,
-  isBelowMinimum,
+  isBelowWanted,
   isOutOfStock,
   isValidDelta,
   isValidQuantity,
-  isValidTarget,
   matchesCategory,
   matchesSearch,
   matchesStockFilter,
@@ -19,15 +18,14 @@ import {
 } from '../shared/products.ts';
 import type { Category, Product } from '../shared/types.ts';
 
-function product(id: number, name: string, categoryId: number | null, quantity = 1, minQuantity = 0): Product {
+function product(id: number, name: string, categoryId: number | null, quantity = 1, wantedQuantity = 0): Product {
   return {
     id,
     name,
     categoryId,
     unit: '',
     quantity,
-    minQuantity,
-    targetQuantity: null,
+    wantedQuantity,
     shopLinks: [],
     crateIds: [],
     updatedByName: 'Léa',
@@ -67,15 +65,6 @@ describe('quantity validation', () => {
     for (const value of [0, Number.NaN, '1', undefined]) {
       assert.equal(isValidDelta(value), false, String(value));
     }
-  });
-});
-
-describe('isValidTarget', () => {
-  it('refuses a target below the minimum', () => {
-    assert.equal(isValidTarget(2, null), true);
-    assert.equal(isValidTarget(2, 2), true);
-    assert.equal(isValidTarget(2, 4), true);
-    assert.equal(isValidTarget(2, 1), false);
   });
 });
 
@@ -141,10 +130,10 @@ describe('matchesCategory', () => {
   });
 });
 
-describe('isBelowMinimum', () => {
+describe('isBelowWanted', () => {
   it('is true strictly under the minimum', () => {
-    assert.equal(isBelowMinimum(product(1, 'Riz', null, 1, 2)), true);
-    assert.equal(isBelowMinimum(product(1, 'Riz', null, 2, 2)), false);
+    assert.equal(isBelowWanted(product(1, 'Riz', null, 1, 2)), true);
+    assert.equal(isBelowWanted(product(1, 'Riz', null, 2, 2)), false);
   });
 });
 

@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 2.0.0
+
+**Faites une sauvegarde de Home Assistant avant cette mise à jour** : la base de données change, et la restaurer est le seul moyen de revenir à une version précédente.
+
+- Nouvel écran « Inventaire » : avant les courses, comptez ce qu'il reste, caisse par caisse. Un toucher ajoute 1, un appui long remet à 0. À la fin, le compte devient le stock et la liste de courses se calcule.
+- On peut compter à deux téléphones, s'arrêter et reprendre, puis corriger tant qu'aucun achat n'est validé.
+- Une seule « quantité voulue » par produit remplace le seuil minimum et la quantité cible. Elle reprend votre cible, ou votre seuil s'il n'y avait pas de cible.
+- Un produit entre dans la liste de courses dès qu'il en manque : la première liste peut être plus longue que d'habitude.
+- L'historique d'un produit montre les inventaires (« Compté 4 → 2 »).
+
 ## 1.10.0
 
 - Nouvel écran « Caisses » : créez les caisses où vos produits sont rangés, mettez-les dans l'ordre où vous les comptez et cochez les produits de chacune. Un produit peut être dans plusieurs caisses.

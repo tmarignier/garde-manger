@@ -38,8 +38,7 @@ describe('shopping list API', () => {
       categoryId: null,
       unit: 'paquets',
       quantity: 0,
-      minQuantity: 2,
-      targetQuantity: null,
+      wantedQuantity: 2,
       ...fields,
     };
     const response = await admin.request('POST', '/api/products', body);
@@ -77,10 +76,10 @@ describe('shopping list API', () => {
     assert.equal((await anonymous.request('PUT', '/api/extra-items/1/check')).status, 401);
   });
 
-  it('lists the products below their minimum with the quantity to buy', async () => {
-    const pasta = await createProduct({ name: 'Pâtes', quantity: 1, minQuantity: 2, targetQuantity: 5 });
-    const rice = await createProduct({ name: 'Riz', quantity: 0, minQuantity: 1 });
-    await createProduct({ name: 'Sel', quantity: 3, minQuantity: 1 });
+  it('lists the products below their wanted quantity with the quantity to buy', async () => {
+    const pasta = await createProduct({ name: 'Pâtes', quantity: 1, wantedQuantity: 5 });
+    const rice = await createProduct({ name: 'Riz', quantity: 0, wantedQuantity: 1 });
+    await createProduct({ name: 'Sel', quantity: 3, wantedQuantity: 1 });
     const list = await getList(member);
     assert.deepEqual(
       list.items.map((item) => [item.product.id, item.quantityToBuy, item.boughtQuantity]),
@@ -111,8 +110,8 @@ describe('shopping list API', () => {
   });
 
   it('adds purchases to the stock and removes bought extra items', async () => {
-    const pasta = await createProduct({ name: 'Pâtes', quantity: 1, minQuantity: 2, targetQuantity: 4 });
-    const flour = await createProduct({ name: 'Farine', unit: 'kg', quantity: 0.2, minQuantity: 1 });
+    const pasta = await createProduct({ name: 'Pâtes', quantity: 1, wantedQuantity: 4 });
+    const flour = await createProduct({ name: 'Farine', unit: 'kg', quantity: 0.2, wantedQuantity: 1 });
     const candles = await addExtraItem(admin, 'Bougies');
     const cake = await addExtraItem(admin, 'Gâteau');
 
@@ -125,7 +124,7 @@ describe('shopping list API', () => {
     });
     assert.equal(response.status, 200, JSON.stringify(response.body));
     const list = response.body as ShoppingListResponse;
-    // Pasta is back to its target; flour is still below its minimum.
+    // Pasta is back to its wanted quantity; flour is still below.
     assert.deepEqual(
       list.items.map((item) => [item.product.name, item.product.quantity, item.quantityToBuy]),
       [['Farine', 0.7, 0.3]],
@@ -138,7 +137,7 @@ describe('shopping list API', () => {
   });
 
   it('adds purchases to changes made meanwhile', async () => {
-    const pasta = await createProduct({ name: 'Pâtes', quantity: 1, minQuantity: 2 });
+    const pasta = await createProduct({ name: 'Pâtes', quantity: 1, wantedQuantity: 2 });
     // Someone at home finds a packet while the list is being shopped.
     await admin.request('POST', `/api/products/${pasta.id}/adjust`, { delta: 1 });
     assert.equal((await purchase(member, { purchases: [{ productId: pasta.id, quantity: 1 }] })).status, 200);
@@ -188,8 +187,8 @@ describe('shopping list API', () => {
   });
 
   it('shares checks between devices until the purchases are validated', async () => {
-    const pasta = await createProduct({ name: 'Pâtes', quantity: 0, minQuantity: 2 });
-    const rice = await createProduct({ name: 'Riz', quantity: 0, minQuantity: 1 });
+    const pasta = await createProduct({ name: 'Pâtes', quantity: 0, wantedQuantity: 2 });
+    const rice = await createProduct({ name: 'Riz', quantity: 0, wantedQuantity: 1 });
     const candles = await addExtraItem(admin, 'Bougies');
     const cake = await addExtraItem(admin, 'Gâteau');
     assert.equal(candles.checked, false);
@@ -227,8 +226,8 @@ describe('shopping list API', () => {
     assert.equal(await quantityOf(pasta.id), 6);
   });
 
-  it('keeps a checked product on the list when it is no longer below its minimum', async () => {
-    const pasta = await createProduct({ name: 'Pâtes', quantity: 0, minQuantity: 2 });
+  it('keeps a checked product on the list when it is no longer below its wanted quantity', async () => {
+    const pasta = await createProduct({ name: 'Pâtes', quantity: 0, wantedQuantity: 2 });
     assert.equal((await member.request('PUT', `/api/shopping-list/checks/${pasta.id}`, { quantity: 2 })).status, 204);
     // Someone at home found packets before the order was delivered.
     await admin.request('POST', `/api/products/${pasta.id}/adjust`, { delta: 3 });

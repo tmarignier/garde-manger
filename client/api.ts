@@ -6,9 +6,15 @@ import type {
   ChangePasswordRequest,
   CreateUserRequest,
   CredentialsRequest,
+  ApplyInventoryRequest,
+  DoneCrateRequest,
   ErrorResponse,
   ExtraItem,
   HealthResponse,
+  Inventory,
+  InventoryCount,
+  InventoryCountsRequest,
+  InventoryResponse,
   Product,
   ProductHistoryResponse,
   ProductRequest,
@@ -17,6 +23,7 @@ import type {
   SessionResponse,
   ShopLink,
   ShoppingListResponse,
+  StartInventoryRequest,
   UpdateProductRequest,
   User,
 } from '../shared/types.ts';
@@ -40,8 +47,8 @@ export function setUnauthorizedHandler(handler: () => void): void {
 
 // Paths are relative to the page (api/..., without a leading slash): behind Home
 // Assistant's ingress the app is served under a prefix.
-async function request(method: string, path: string, body?: unknown): Promise<unknown> {
-  const init: RequestInit = { method, headers: {} };
+async function request(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
+  const init: RequestInit = { method, headers: {}, signal: signal ?? null };
   if (body !== undefined) {
     init.headers = { 'Content-Type': 'application/json' };
     init.body = JSON.stringify(body);
@@ -178,8 +185,7 @@ function isProduct(value: unknown): value is Product {
     isNumberOrNull(value['categoryId']) &&
     typeof value['unit'] === 'string' &&
     typeof value['quantity'] === 'number' &&
-    typeof value['minQuantity'] === 'number' &&
-    isNumberOrNull(value['targetQuantity']) &&
+    typeof value['wantedQuantity'] === 'number' &&
     Array.isArray(value['shopLinks']) &&
     value['shopLinks'].every(isShopLink) &&
     Array.isArray(value['crateIds']) &&
@@ -265,6 +271,64 @@ export async function reorderCrates(crateIds: number[]): Promise<Crate[]> {
 
 export async function changeCrateProducts(id: number, change: CrateProductsRequest): Promise<void> {
   await request('PUT', `api/crates/${id}/products`, change);
+}
+
+function isInventoryCount(value: unknown): value is InventoryCount {
+  return (
+    isRecord(value) &&
+    typeof value['productId'] === 'number' &&
+    isNumberOrNull(value['crateId']) &&
+    typeof value['quantity'] === 'number'
+  );
+}
+
+function isInventory(value: unknown): value is Inventory {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'number' &&
+    typeof value['startedAt'] === 'string' &&
+    (value['appliedAt'] === null || typeof value['appliedAt'] === 'string') &&
+    typeof value['pending'] === 'boolean' &&
+    Array.isArray(value['counts']) &&
+    value['counts'].every(isInventoryCount) &&
+    Array.isArray(value['doneCrateIds']) &&
+    value['doneCrateIds'].every(isNumberOrNull) &&
+    Array.isArray(value['missingCrateIds']) &&
+    value['missingCrateIds'].every(isNumberOrNull)
+  );
+}
+
+function readInventory(data: unknown): InventoryResponse {
+  if (
+    !isRecord(data) ||
+    (data['inventory'] !== null && !isInventory(data['inventory'])) ||
+    typeof data['checkedProductCount'] !== 'number'
+  ) {
+    throw new Error('Unexpected inventory response');
+  }
+  return { inventory: data['inventory'], checkedProductCount: data['checkedProductCount'] };
+}
+
+export async function getInventory(): Promise<InventoryResponse> {
+  return readInventory(await request('GET', 'api/inventory'));
+}
+
+export async function startInventory(body: StartInventoryRequest): Promise<InventoryResponse> {
+  return readInventory(await request('POST', 'api/inventory', body));
+}
+
+// Gives up after 10 seconds: on a weak Wi-Fi, a new attempt goes through sooner
+// than one left hanging, and the server counts a batch once.
+export async function sendInventoryCounts(body: InventoryCountsRequest): Promise<InventoryResponse> {
+  return readInventory(await request('POST', 'api/inventory/counts', body, AbortSignal.timeout(10_000)));
+}
+
+export async function markCrateDone(body: DoneCrateRequest): Promise<InventoryResponse> {
+  return readInventory(await request('POST', 'api/inventory/done-crates', body));
+}
+
+export async function applyInventory(body: ApplyInventoryRequest): Promise<InventoryResponse> {
+  return readInventory(await request('POST', 'api/inventory/apply', body));
 }
 
 export async function listProducts(): Promise<Product[]> {

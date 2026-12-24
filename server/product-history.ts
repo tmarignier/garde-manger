@@ -22,8 +22,7 @@ function rowToSnapshot(row: unknown): ProductSnapshot {
     (row['category_name'] !== null && typeof row['category_name'] !== 'string') ||
     typeof row['unit'] !== 'string' ||
     typeof row['quantity'] !== 'number' ||
-    typeof row['min_quantity'] !== 'number' ||
-    (row['target_quantity'] !== null && typeof row['target_quantity'] !== 'number')
+    typeof row['wanted_quantity'] !== 'number'
   ) {
     throw new Error('Unexpected product snapshot row');
   }
@@ -32,8 +31,7 @@ function rowToSnapshot(row: unknown): ProductSnapshot {
     categoryName: row['category_name'],
     unit: row['unit'],
     quantity: row['quantity'],
-    minQuantity: row['min_quantity'],
-    targetQuantity: row['target_quantity'],
+    wantedQuantity: row['wanted_quantity'],
   };
 }
 
@@ -42,7 +40,7 @@ export function findProductSnapshot(db: DatabaseSync, id: number): ProductSnapsh
   const row: unknown = db
     .prepare(
       `SELECT products.name, categories.name AS category_name, products.unit, products.quantity,
-         products.min_quantity, products.target_quantity
+         products.wanted_quantity
        FROM products LEFT JOIN categories ON categories.id = products.category_id
        WHERE products.id = ?`,
     )

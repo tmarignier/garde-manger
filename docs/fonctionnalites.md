@@ -16,7 +16,7 @@
 - Modifier ou supprimer un produit, y compris changer sa catégorie.
 - Renommer une catégorie : le nouveau nom s'applique à tous ses produits.
 - Consulter la liste des produits, regroupés par catégorie, une ligne par produit. La recherche par nom et les filtres restent en haut de l'écran pendant qu'on fait défiler la liste ; ils sont conservés quand on passe par la liste de courses.
-- Filtrer d'un toucher : les produits fréquents, ceux à racheter (sous leur seuil), ceux en rupture (quantité 0), ceux sans lien de commande en ligne, ou une catégorie.
+- Filtrer d'un toucher : les produits fréquents, ceux à racheter (il en manque), ceux en rupture (quantité 0), ceux sans lien de commande en ligne, ou une catégorie.
 - La pastille « Fréquents » montre, sans recherche, les produits que la famille ajuste le plus avec `+` et `−` : au moins deux fois dans les 30 derniers jours, 15 au plus. Elle se remplit à l'usage et n'apparaît qu'une fois qu'il y en a.
 - La pastille « Sans lien » apparaît dès qu'au moins un produit a un lien de commande : elle liste ceux qui n'en ont pas encore. Toucher un de ces produits ouvre son formulaire sur un lien vide, prêt à coller l'adresse ; une fois enregistré, il sort de la liste.
 - La recherche trouve tous les mots tapés, dans n'importe quel ordre (« basmati riz » trouve « Riz basmati »), dans le nom du produit ou de sa catégorie (« surgelés » montre toute la catégorie). Sur ordinateur, `/` place le curseur dans la recherche et Échap l'efface.
@@ -37,11 +37,18 @@
 - Boutons `+` et `−` pour ajuster rapidement la quantité (on consomme un paquet, on en range un).
 - Consulter l'historique de chaque produit : qui a ajouté, retiré, acheté ou modifié quoi, et quand. Les `+` et `−` faits d'affilée par la même personne sont regroupés sur une ligne.
 
-### 3. Générer la liste de courses
+### 3. Compter ce qu'il reste
 
-- Chaque produit a un **seuil minimum** (ex. « 2 paquets de pâtes »).
-- Dès que la quantité passe **sous le seuil**, le produit apparaît automatiquement dans la liste de courses.
-- Chaque produit peut aussi avoir une **quantité cible** (ex. « 4 paquets ») : la liste propose alors d'en acheter la différence. Sans quantité cible, on propose de remonter jusqu'au seuil.
+- Avant les courses, l'écran « Inventaire » affiche les produits de chaque caisse en grille. On touche un produit autant de fois qu'il en reste ; un appui long le remet à 0.
+- Un produit rangé dans plusieurs caisses est compté dans chacune, et les quantités s'additionnent.
+- Un onglet « Sans caisse » regroupe les produits pas encore rangés.
+- On peut s'arrêter, reprendre, ou compter à deux sur deux téléphones.
+- À la fin, le compte devient le stock et la liste de courses se calcule. Les caisses oubliées sont signalées, et on peut revenir corriger tant qu'aucun achat n'est validé.
+
+### 4. Générer la liste de courses
+
+- Chaque produit a une **quantité voulue** (ex. « 5 paquets de pâtes ») : ce qu'il faut avoir après les courses.
+- Dès qu'il en manque, le produit entre dans la liste, qui propose d'acheter la différence : s'il en reste 3 sur 5, elle en propose 2. Un produit à 0 voulu n'y entre jamais.
 - Pendant les courses, on coche les produits achetés, en corrigeant si besoin la quantité achetée. Valider les achats ajoute les quantités achetées au stock.
 - Les coches sont gardées et partagées par toute la famille jusqu'à la validation : on peut cocher en passant la commande d'un drive, puis valider à la livraison, depuis n'importe quel téléphone.
 - La liste est regroupée par catégorie, comme le stock, et se manipule d'une main sur le téléphone. Un filtre par catégorie, en pastilles, n'affiche que les produits d'un rayon ; les articles ponctuels restent affichés et les produits cochés hors du filtre sont validés avec les autres.

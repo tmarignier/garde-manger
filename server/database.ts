@@ -130,6 +130,70 @@ export const migrations: readonly string[] = [
 
   CREATE INDEX product_crates_crate_id ON product_crates (crate_id);
   `,
+  // One wanted quantity replaces the minimum and the target, which are kept but
+  // no longer used. An inventory counts what is left, by product and crate (no
+  // crate: null); pending says that its counts changed since they were last
+  // applied to the stock. The history table is copied to a new one, the only
+  // way for SQLite to accept a new kind of event.
+  `
+  ALTER TABLE products ADD COLUMN wanted_quantity REAL NOT NULL DEFAULT 0 CHECK (wanted_quantity >= 0);
+  UPDATE products SET wanted_quantity = coalesce(target_quantity, min_quantity);
+
+  CREATE TABLE inventories (
+    id INTEGER PRIMARY KEY,
+    started_at TEXT NOT NULL,
+    applied_at TEXT,
+    closed_at TEXT,
+    pending INTEGER NOT NULL DEFAULT 1 CHECK (pending IN (0, 1))
+  ) STRICT;
+
+  CREATE TABLE inventory_counts (
+    inventory_id INTEGER NOT NULL REFERENCES inventories (id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    crate_id INTEGER REFERENCES crates (id) ON DELETE CASCADE,
+    quantity REAL NOT NULL CHECK (quantity >= 0)
+  ) STRICT;
+
+  CREATE UNIQUE INDEX inventory_counts_cell ON inventory_counts (inventory_id, product_id, coalesce(crate_id, 0));
+  CREATE INDEX inventory_counts_product_id ON inventory_counts (product_id);
+  CREATE INDEX inventory_counts_crate_id ON inventory_counts (crate_id);
+
+  CREATE TABLE inventory_done_crates (
+    inventory_id INTEGER NOT NULL REFERENCES inventories (id) ON DELETE CASCADE,
+    crate_id INTEGER REFERENCES crates (id) ON DELETE CASCADE
+  ) STRICT;
+
+  CREATE UNIQUE INDEX inventory_done_crates_crate ON inventory_done_crates (inventory_id, coalesce(crate_id, 0));
+  CREATE INDEX inventory_done_crates_crate_id ON inventory_done_crates (crate_id);
+
+  CREATE TABLE inventory_batches (
+    id TEXT PRIMARY KEY,
+    inventory_id INTEGER NOT NULL REFERENCES inventories (id) ON DELETE CASCADE
+  ) STRICT;
+
+  CREATE TABLE new_product_events (
+    id INTEGER PRIMARY KEY,
+    product_id INTEGER NOT NULL,
+    product_name TEXT NOT NULL,
+    user_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
+    user_name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('created', 'adjusted', 'counted', 'purchased', 'edited', 'deleted')),
+    quantity_before REAL,
+    quantity_after REAL,
+    changes TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL
+  ) STRICT;
+
+  INSERT INTO new_product_events
+    (id, product_id, product_name, user_id, user_name, kind, quantity_before, quantity_after, changes, created_at)
+  SELECT id, product_id, product_name, user_id, user_name, kind, quantity_before, quantity_after, changes, created_at
+  FROM product_events;
+
+  DROP TABLE product_events;
+  ALTER TABLE new_product_events RENAME TO product_events;
+  CREATE INDEX product_events_product_id ON product_events (product_id, id);
+  CREATE INDEX product_events_user_id ON product_events (user_id);
+  `,
 ];
 
 export function getSchemaVersion(db: DatabaseSync): number {
