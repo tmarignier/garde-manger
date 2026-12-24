@@ -4,7 +4,6 @@ import type { Server } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { migrate, migrations, openDatabase } from '../server/database.ts';
-import { listFrequentProductIds } from '../server/product-history.ts';
 import type { Category, Product, ProductEvent, ProductHistoryResponse, ProductRequest, User } from '../shared/types.ts';
 import { Device, createTestApp } from './helpers.ts';
 
@@ -72,10 +71,6 @@ describe('product history API', () => {
       category: Category;
     };
     const product = await createProduct(thibault);
-    assert.equal((await lea.request('POST', `/api/products/${product.id}/adjust`, { delta: -1 })).status, 200);
-    // A − at 0 changes nothing and records nothing.
-    assert.equal((await lea.request('POST', `/api/products/${product.id}/adjust`, { delta: -1 })).status, 200);
-    assert.equal((await thibault.request('POST', `/api/products/${product.id}/adjust`, { delta: 2 })).status, 200);
     const edit = { ...pasta, categoryId: category.category.id, wantedQuantity: 4 };
     delete (edit as Partial<ProductRequest>).quantity;
     assert.equal((await thibault.request('PUT', `/api/products/${product.id}`, edit)).status, 200);
@@ -97,8 +92,6 @@ describe('product history API', () => {
           { field: 'wantedQuantity', before: null, after: 1 },
         ],
       },
-      { kind: 'adjusted', userName: 'Léa', quantityBefore: 1, quantityAfter: 0, changes: [] },
-      { kind: 'adjusted', userName: 'Thibault', quantityBefore: 0, quantityAfter: 2, changes: [] },
       {
         kind: 'edited',
         userName: 'Thibault',
@@ -109,7 +102,7 @@ describe('product history API', () => {
           { field: 'wantedQuantity', before: 1, after: 4 },
         ],
       },
-      { kind: 'edited', userName: 'Léa', quantityBefore: 2, quantityAfter: 3, changes: [] },
+      { kind: 'edited', userName: 'Léa', quantityBefore: 1, quantityAfter: 3, changes: [] },
       { kind: 'purchased', userName: 'Léa', quantityBefore: 3, quantityAfter: 4.5, changes: [] },
     ]);
   });
@@ -146,7 +139,8 @@ describe('product history API', () => {
   it('pages through the history, most recent first', async () => {
     const product = await createProduct(thibault);
     for (let i = 0; i < 55; i++) {
-      assert.equal((await thibault.request('POST', `/api/products/${product.id}/adjust`, { delta: 1 })).status, 200);
+      const edit = { ...pasta, quantity: i + 2 };
+      assert.equal((await thibault.request('PUT', `/api/products/${product.id}`, edit)).status, 200);
     }
     const first = await history(product.id);
     assert.equal(first.events.length, 50);
@@ -176,36 +170,20 @@ describe('product history API', () => {
     assert.equal((await thibault.request('GET', '/api/products/999/history')).status, 404);
   });
 
-  it('lists the products adjusted at least twice, most adjusted first', async () => {
-    const pasta = await createProduct(thibault);
-    const rice = await createProduct(thibault, { name: 'Riz' });
-    const salt = await createProduct(thibault, { name: 'Sel' });
-    const sugar = await createProduct(thibault, { name: 'Sucre' });
-    for (const [product, times] of [[rice, 2], [pasta, 3], [salt, 1], [sugar, 2]] as const) {
-      for (let i = 0; i < times; i++) {
-        assert.equal((await lea.request('POST', `/api/products/${product.id}/adjust`, { delta: 1 })).status, 200);
-      }
-    }
-    // A deleted product is no longer offered.
-    assert.equal((await thibault.request('DELETE', `/api/products/${sugar.id}`)).status, 204);
-    // Edits and purchases do not count, only + and −.
-    assert.equal((await thibault.request('PUT', `/api/products/${salt.id}`, { ...pasta, name: 'Sel fin' })).status, 200);
-
-    const response = await lea.request('GET', '/api/products/frequent');
-    assert.equal(response.status, 200, JSON.stringify(response.body));
-    assert.deepEqual(response.body, { productIds: [pasta.id, rice.id] });
+  it('still shows the changes made with the former + and − buttons', async () => {
+    const product = await createProduct(thibault);
+    db.prepare(
+      `INSERT INTO product_events (product_id, product_name, kind, user_name, quantity_before, quantity_after, changes, created_at)
+       VALUES (?, 'Pâtes', 'adjusted', 'Léa', 1, 0, '[]', ?)`,
+    ).run(product.id, new Date().toISOString());
+    assert.deepEqual((await story(product.id)).at(-1), {
+      kind: 'adjusted',
+      userName: 'Léa',
+      quantityBefore: 1,
+      quantityAfter: 0,
+      changes: [],
+    });
   });
-
-  it('only counts the adjustments since the given date', async () => {
-    const pasta = await createProduct(thibault);
-    for (let i = 0; i < 2; i++) {
-      assert.equal((await thibault.request('POST', `/api/products/${pasta.id}/adjust`, { delta: 1 })).status, 200);
-    }
-    assert.deepEqual(listFrequentProductIds(db, new Date(Date.now() - 60_000)), [pasta.id]);
-    assert.deepEqual(listFrequentProductIds(db, new Date(Date.now() + 60_000)), []);
-    assert.deepEqual(listFrequentProductIds(db, new Date(0), { minAdjustments: 3 }), []);
-  });
-
 });
 
 describe('product history migration', () => {

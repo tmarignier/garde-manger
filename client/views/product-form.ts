@@ -150,7 +150,7 @@ export function productForm(product: Product | null, options: ProductFormOptions
       formMessage.show('Chaque lien de commande doit être une adresse web, par exemple https://lafourche.fr/…');
       return;
     }
-    // An untouched quantity is not sent, so that a + or − made meanwhile on
+    // An untouched quantity is not sent, so that a purchase made meanwhile on
     // another device is kept.
     const quantityChanged = product === null || quantity.value !== quantity.defaultValue;
     // Likewise, untouched crates are not sent.

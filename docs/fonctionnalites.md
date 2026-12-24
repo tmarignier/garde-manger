@@ -14,8 +14,7 @@
 - Modifier ou supprimer un produit, y compris changer sa catégorie.
 - Renommer une catégorie : le nouveau nom s'applique à tous ses produits.
 - Consulter la liste des produits, regroupés par catégorie, une ligne par produit. La recherche par nom et les filtres restent en haut de l'écran pendant qu'on fait défiler la liste ; ils sont conservés quand on passe par la liste de courses.
-- Filtrer d'un toucher : les produits fréquents, ceux à racheter (il en manque), ceux en rupture (quantité 0), ceux sans lien de commande en ligne, ou une catégorie.
-- La pastille « Fréquents » montre, sans recherche, les produits que la famille ajuste le plus avec `+` et `−` : au moins deux fois dans les 30 derniers jours, 15 au plus. Elle se remplit à l'usage et n'apparaît qu'une fois qu'il y en a.
+- Filtrer d'un toucher : les produits à racheter (il en manque), ceux sans lien de commande en ligne, ou une catégorie.
 - La pastille « Sans lien » apparaît dès qu'au moins un produit a un lien de commande : elle liste ceux qui n'en ont pas encore. Toucher un de ces produits ouvre son formulaire sur un lien vide, prêt à coller l'adresse ; une fois enregistré, il sort de la liste.
 - La recherche trouve tous les mots tapés, dans n'importe quel ordre (« basmati riz » trouve « Riz basmati »), dans le nom du produit ou de sa catégorie (« surgelés » montre toute la catégorie). Sur ordinateur, `/` place le curseur dans la recherche et Échap l'efface.
 - Chaque catégorie affiche son nombre de produits ; toucher son titre la replie. Les catégories repliées sont mémorisées sur chaque appareil, et toujours dépliées pendant une recherche ou un filtre.
@@ -31,9 +30,9 @@
 
 ### 2. Suivre la quantité en stock
 
-- Chaque produit porte une quantité actuelle.
-- Boutons `+` et `−` pour ajuster rapidement la quantité (on consomme un paquet, on en range un).
-- Consulter l'historique de chaque produit : qui a ajouté, retiré, acheté ou modifié quoi, et quand. Les `+` et `−` faits d'affilée par la même personne sont regroupés sur une ligne.
+- Chaque produit porte une quantité : celle du dernier inventaire, plus les achats validés depuis. Elle n'est pas suivie au jour le jour.
+- Une erreur se corrige dans la fiche du produit.
+- Consulter l'historique de chaque produit : qui a compté, acheté ou modifié quoi, et quand.
 
 ### 3. Compter ce qu'il reste
 

@@ -63,6 +63,12 @@ describe('shopping list API', () => {
     return (response.body as { products: Product[] }).products.find((product) => product.id === id)?.quantity;
   }
 
+  // What editing the product by hand does.
+  async function setQuantity(product: Product, quantity: number): Promise<void> {
+    const response = await thibault.request('PUT', `/api/products/${product.id}`, { ...product, quantity });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+  }
+
   it('requires a session', async () => {
     const anonymous = new Device(thibault.baseUrl, null);
     assert.equal((await anonymous.request('GET', '/api/shopping-list')).status, 401);
@@ -135,7 +141,7 @@ describe('shopping list API', () => {
   it('adds purchases to changes made meanwhile', async () => {
     const pasta = await createProduct({ name: 'Pâtes', quantity: 1, wantedQuantity: 2 });
     // Someone at home finds a packet while the list is being shopped.
-    await thibault.request('POST', `/api/products/${pasta.id}/adjust`, { delta: 1 });
+    await setQuantity(pasta, 2);
     assert.equal((await purchase(lea, { purchases: [{ productId: pasta.id, quantity: 1 }] })).status, 200);
     assert.equal(await quantityOf(pasta.id), 3);
   });
@@ -226,7 +232,7 @@ describe('shopping list API', () => {
     const pasta = await createProduct({ name: 'Pâtes', quantity: 0, wantedQuantity: 2 });
     assert.equal((await lea.request('PUT', `/api/shopping-list/checks/${pasta.id}`, { quantity: 2 })).status, 204);
     // Someone at home found packets before the order was delivered.
-    await thibault.request('POST', `/api/products/${pasta.id}/adjust`, { delta: 3 });
+    await setQuantity(pasta, 3);
     assert.deepEqual(
       (await getList(lea)).items.map((item) => [item.product.name, item.quantityToBuy, item.boughtQuantity]),
       [['Pâtes', 0, 2]],

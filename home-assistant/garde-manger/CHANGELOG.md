@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 3.1.0
+
+- L'écran Stock n'a plus de boutons `+` et `−` : la quantité affichée est celle du dernier inventaire, plus les achats validés depuis. Pour corriger une erreur, touchez le produit et changez sa quantité dans sa fiche.
+- Les pastilles « Fréquents » et « En rupture » disparaissent. « À racheter » et « Sans lien » restent, et un produit à 0 garde sa mention « en rupture ».
+- L'historique garde les `+` et `−` déjà enregistrés.
+
 ## 3.0.1
 
 - L'historique d'un produit n'affiche plus la note « Les modifications faites avant la version 1.3.0 de l'application ne sont pas connues. »

@@ -5,8 +5,6 @@ import {
   SHOP_LINKS_MAX,
   SHOP_LINK_LABEL_MAX_LENGTH,
   UNIT_MAX_LENGTH,
-  applyAdjustment,
-  isValidDelta,
   isValidQuantity,
   normalizeText,
   parseShopUrl,
@@ -15,7 +13,6 @@ import {
 import type {
   CategoriesResponse,
   CategoryResponse,
-  FrequentProductsResponse,
   ProductHistoryResponse,
   ProductRequest,
   ProductResponse,
@@ -27,10 +24,8 @@ import { crateExists } from './crates.ts';
 import { transaction } from './database.ts';
 import { HttpError, readId, readIds, readObject, readString, readText } from './http.ts';
 import {
-  FREQUENT_DAYS,
   findProductSnapshot,
   hasProductEvents,
-  listFrequentProductIds,
   listProductEvents,
   recordProductEvent,
 } from './product-history.ts';
@@ -45,7 +40,6 @@ import {
   listProducts,
   renameCategory,
   updateProduct,
-  updateQuantity,
 } from './products.ts';
 import { created, currentUser, noContent, ok } from './router.ts';
 import type { Route } from './router.ts';
@@ -232,15 +226,6 @@ export const productRoutes: readonly Route[] = [
     },
   },
   {
-    method: 'GET',
-    path: '/api/products/frequent',
-    handler: ({ db }) => {
-      const since = new Date(Date.now() - FREQUENT_DAYS * 24 * 60 * 60 * 1000);
-      const response: FrequentProductsResponse = { productIds: listFrequentProductIds(db, since) };
-      return ok(response);
-    },
-  },
-  {
     // A deleted product keeps its history.
     method: 'GET',
     path: '/api/products/:id/history',
@@ -251,33 +236,6 @@ export const productRoutes: readonly Route[] = [
       }
       const response: ProductHistoryResponse = listProductEvents(db, id, readBefore(query));
       return ok(response);
-    },
-  },
-  {
-    // Quantities change by a delta rather than a new value, so that two people
-    // taking a packet at the same time remove two packets. Reading and writing
-    // run without awaiting in between, so no other request comes in between.
-    method: 'POST',
-    path: '/api/products/:id/adjust',
-    handler: (context) => {
-      const id = readProductId(context.params);
-      const delta = readObject(context.body)['delta'];
-      if (!isValidDelta(delta)) {
-        throw new HttpError(400, 'Missing or invalid field: delta');
-      }
-      const { product } = productResponse(context.db, id);
-      const quantity = applyAdjustment(product.quantity, delta);
-      // A − at 0 changes nothing, so it is not recorded as a change either.
-      if (quantity === product.quantity) {
-        return ok({ product });
-      }
-      const user = currentUser(context);
-      transaction(context.db, () => {
-        const before = findProductSnapshot(context.db, id);
-        updateQuantity(context.db, id, quantity, user.name);
-        recordProductEvent(context.db, id, 'adjusted', before, findProductSnapshot(context.db, id), user);
-      });
-      return ok(productResponse(context.db, id));
     },
   },
 ];

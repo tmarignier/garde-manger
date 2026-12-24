@@ -182,11 +182,6 @@ export type UpdateProductRequest = Omit<ProductRequest, 'quantity'> & {
   quantity?: number;
 };
 
-// POST /api/products/:id/adjust.
-export type AdjustmentRequest = {
-  delta: number;
-};
-
 // A product of the shopping list, with the quantity to buy. boughtQuantity is
 // the quantity checked as bought, shared by the whole family until the
 // purchases are validated, or null when the product is not checked.
@@ -265,12 +260,6 @@ export type ProductEvent = {
   quantityAfter: number | null;
   changes: ProductChange[];
   createdAt: string;
-};
-
-// GET /api/products/frequent: the products the family adjusts most, most
-// adjusted first.
-export type FrequentProductsResponse = {
-  productIds: number[];
 };
 
 // GET /api/products/:id/history: the most recent events first. `hasMore`

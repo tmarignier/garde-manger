@@ -32,8 +32,8 @@ export function isValidDelta(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value !== 0 && Math.abs(value) <= QUANTITY_MAX;
 }
 
-// The quantity after an adjustment. Stock never goes below zero: removing a
-// packet that was not counted leaves the product at 0.
+// The quantity after an adjustment, such as a purchase. It stays between zero
+// and the maximum.
 export function applyAdjustment(quantity: number, delta: number): number {
   return Math.min(QUANTITY_MAX, Math.max(0, roundQuantity(quantity + delta)));
 }
@@ -127,24 +127,13 @@ export function hasShopLink(product: Product): boolean {
 }
 
 // What the stock list is narrowed to: a category, the products below their
-// wanted quantity ('low'), the products out of stock ('out'), the products the family
-// uses most ('frequent', whose ids are given) or the products without an online
-// order link yet ('nolink').
-export type StockFilter = CategoryFilter | 'low' | 'out' | 'frequent' | 'nolink';
+// wanted quantity ('low') or the products without an online order link yet
+// ('nolink').
+export type StockFilter = CategoryFilter | 'low' | 'nolink';
 
-export function matchesStockFilter(
-  product: Product,
-  filter: StockFilter,
-  frequentIds: ReadonlySet<number> = new Set(),
-): boolean {
+export function matchesStockFilter(product: Product, filter: StockFilter): boolean {
   if (filter === 'low') {
     return isBelowWanted(product);
-  }
-  if (filter === 'out') {
-    return isOutOfStock(product);
-  }
-  if (filter === 'frequent') {
-    return frequentIds.has(product.id);
   }
   if (filter === 'nolink') {
     return !hasShopLink(product);
