@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 3.0.1
+
+- Dans l'historique d'un produit, la note « Les modifications faites avant la version 1.3.0… » ne chevauche plus la dernière ligne.
+
 ## 3.0.0
 
 **Faites une sauvegarde de Home Assistant avant cette mise à jour** : la base de données change, et la restaurer est le seul moyen de revenir à une version précédente.
