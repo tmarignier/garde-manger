@@ -24,6 +24,12 @@ const pages = {
 
 type Page = keyof typeof pages;
 
+// Inside Home Assistant the app is shown in a frame under Home Assistant's own
+// bar, which already names it: the page then leaves out its title.
+if (window.self !== window.top) {
+  document.documentElement.dataset.embedded = 'true';
+}
+
 const mainPages: readonly Page[] = ['stock', 'crates', 'inventory', 'shopping'];
 const accountPages: readonly Page[] = ['account', 'users'];
 

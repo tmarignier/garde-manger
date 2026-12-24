@@ -1,6 +1,6 @@
 {
   "name": "garde-manger",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "description": "Application web familiale de gestion des stocks d'épicerie",
   "license": "MIT",
