@@ -19,6 +19,8 @@ Terminé quand : `npm run dev` lance l'application, la page s'affiche dans le na
 
 Objectif : chaque membre de la famille peut se connecter.
 
+*Remplacé dans la version 3.0.0 : Home Assistant identifie la famille (voir [Utilisateurs et sécurité](architecture.md#utilisateurs-et-sécurité)).*
+
 - Écran d'installation au premier lancement : création du compte administrateur.
 - Connexion, déconnexion, session par cookie `HttpOnly` stockée en base.
 - Hachage des mots de passe avec `scrypt`.
@@ -67,6 +69,8 @@ Conditions à réunir avant de commencer :
 - **Architecture du serveur** connue (Paramètres > Système > Matériel), pour vérifier qu'elle fait partie des images publiées.
 
 ### Contenu de l'étape
+
+*Depuis la version 3.0.0, l'application ne s'ouvre que depuis Home Assistant : l'ajout à l'écran d'accueil, le premier compte et le cookie de session décrits ici n'existent plus.*
 
 - Manifeste web et icône pour l'ajout à l'écran d'accueil de l'iPhone.
 - Chemins relatifs dans l'interface (`api/...`, `style.css`, `js/...`) au lieu de chemins absolus, pour fonctionner derrière l'ingress de Home Assistant, qui sert l'application sous un préfixe (`/api/hassio_ingress/<jeton>/`). Le cookie de session est limité à ce préfixe.

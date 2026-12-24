@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
-import { cookiePath, findSession, readSessionToken, sessionCookie } from './auth.ts';
+import type { User } from '../shared/types.ts';
+import { SUPERVISOR_ADDRESS, isSameAddress, readHomeAssistantUser } from './home-assistant.ts';
 import { HttpError, hasBody, isJsonRequest, readJson, sendError, sendJson } from './http.ts';
 import { findRoute } from './router.ts';
 import type { Route } from './router.ts';
@@ -12,6 +13,12 @@ export type AppOptions = {
   db: DatabaseSync;
   publicDir: string;
   routes?: readonly Route[];
+  // The only address whose requests can say who the user is: the Supervisor's
+  // by default.
+  proxyAddress?: string;
+  // Who is using the app when no header says so, for development without Home
+  // Assistant.
+  defaultUser?: User;
 };
 
 export function createApp(options: AppOptions): Server {
@@ -67,22 +74,14 @@ async function handleApiRequest(
     }
 
     const { route, params } = match;
-    const cookie = {
-      secure: req.headers['x-forwarded-proto'] === 'https',
-      path: cookiePath(req.headers['x-ingress-path']),
-    };
-    const sessionToken = readSessionToken(req.headers.cookie);
-    const session = sessionToken === null ? null : findSession(options.db, sessionToken);
-    const access = route.access ?? 'user';
-    if (access !== 'public' && session === null) {
-      throw new HttpError(401, 'Authentication required');
-    }
-    if (access === 'admin' && session?.user.isAdmin !== true) {
-      throw new HttpError(403, 'Admin access required');
+    const fromProxy = isSameAddress(req.socket.remoteAddress, options.proxyAddress ?? SUPERVISOR_ADDRESS);
+    const user = fromProxy ? (readHomeAssistantUser(req.headers) ?? options.defaultUser ?? null) : null;
+    if (route.access !== 'public' && user === null) {
+      throw new HttpError(401, 'Open the app from Home Assistant');
     }
 
     // Requiring JSON on requests with a body means a form on another site
-    // cannot post to the API with the family's cookies.
+    // cannot post to the API through the family's Home Assistant session.
     if (hasBody(req) && !isJsonRequest(req)) {
       throw new HttpError(415, 'Content-Type must be application/json');
     }
@@ -92,22 +91,15 @@ async function handleApiRequest(
       params,
       query,
       body,
-      user: session?.user ?? null,
-      sessionToken: session === null ? null : sessionToken,
-      cookie,
+      user,
     });
 
-    const headers: Record<string, string> = {};
-    if (session?.renewed === true && sessionToken !== null) {
-      headers['Set-Cookie'] = sessionCookie(sessionToken, cookie);
-    }
-    Object.assign(headers, result.headers);
     if (result.status === 204) {
-      res.writeHead(204, { 'Cache-Control': 'no-store', ...headers });
+      res.writeHead(204, { 'Cache-Control': 'no-store' });
       res.end();
       return;
     }
-    sendJson(res, result.status, result.body, headers);
+    sendJson(res, result.status, result.body);
   } catch (error) {
     if (error instanceof HttpError) {
       sendError(res, error.status, error.message);

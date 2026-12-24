@@ -67,12 +67,11 @@ export function recordProductEvent(
   }
   db.prepare(
     `INSERT INTO product_events
-       (product_id, product_name, user_id, user_name, kind, quantity_before, quantity_after, changes, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (product_id, product_name, user_name, kind, quantity_before, quantity_after, changes, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     productId,
     productName,
-    user.id,
     user.name,
     kind,
     fields.quantityBefore,

@@ -36,6 +36,14 @@ describe('Home Assistant add-on', () => {
     assert.match(config, /^ingress_port: 3000$/m);
     assert.match(readText('Dockerfile'), /PORT=3000/);
   });
+
+  it('is only reached through Home Assistant, by the whole family', () => {
+    const config = readText('home-assistant/garde-manger/config.yaml');
+    assert.match(config, /^ingress: true$/m);
+    assert.doesNotMatch(config, /^ports:/m);
+    // Without it, Home Assistant only shows the app to its administrators.
+    assert.match(config, /^panel_admin: false$/m);
+  });
 });
 
 describe('web app files', () => {
@@ -45,13 +53,8 @@ describe('web app files', () => {
     assert.doesNotMatch(readText('client/api.ts'), /['`]\/api\//);
   });
 
-  it('has a manifest whose icons exist', () => {
-    const manifest: unknown = JSON.parse(readText('public/manifest.webmanifest'));
-    assert.ok(typeof manifest === 'object' && manifest !== null && 'icons' in manifest && Array.isArray(manifest.icons));
-    assert.ok(manifest.icons.length > 0);
-    for (const icon of manifest.icons) {
-      assert.ok(typeof icon === 'object' && icon !== null && 'src' in icon && typeof icon.src === 'string');
-      assert.ok(existsSync(new URL(`public/${icon.src}`, root)), icon.src);
-    }
+  it('has the icon given by the page', () => {
+    const icon = /rel="icon" href="([^"]+)"/.exec(readText('public/index.html'))?.[1];
+    assert.ok(icon !== undefined && existsSync(new URL(`public/${icon}`, root)));
   });
 });

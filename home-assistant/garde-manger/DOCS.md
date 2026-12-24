@@ -5,21 +5,13 @@ Les stocks d'épicerie de la maison et la liste de courses, partagés par toute 
 ## Premier lancement
 
 1. Démarrez l'add-on, puis cliquez sur « Ouvrir l'interface web » (ou sur « Garde-manger » dans le menu latéral).
-2. L'application demande de créer le premier compte : il devient **administrateur**.
-3. Depuis l'écran « Comptes », l'administrateur crée un compte pour chaque membre du foyer.
+2. Chaque membre du foyer utilise l'application avec son compte Home Assistant : il n'y a pas d'autre compte ni de mot de passe à créer. Pour ajouter une personne : Paramètres > Personnes.
 
-Les comptes de l'application sont indépendants de ceux de Home Assistant : chaque membre se connecte avec son propre nom et son mot de passe.
+L'historique des produits indique qui a fait chaque modification, avec le nom affiché dans Home Assistant.
 
 ## Ouvrir l'application
 
-- **Depuis Home Assistant** : menu latéral, « Garde-manger ». Fonctionne aussi dans l'application Home Assistant, y compris hors de la maison si Home Assistant y est accessible.
-- **En accès direct** : `http://<adresse du serveur>:3000`, par exemple `http://homeassistant.local:3000`, depuis le réseau local. C'est l'adresse à utiliser pour ajouter l'application à l'écran d'accueil d'un téléphone : sur iPhone, dans Safari, bouton Partager puis « Sur l'écran d'accueil » ; sur Android, dans Chrome, menu ⋮ puis « Ajouter à l'écran d'accueil ».
-
-Pour ne garder que l'accès par Home Assistant, videz le port dans l'onglet « Configuration », section « Réseau ».
-
-## Depuis l'extérieur
-
-L'application est prévue pour le réseau local ; le choix d'un accès depuis l'extérieur vous revient. N'ouvrez pas le port directement sur Internet : l'application ne gère pas le HTTPS.
+Dans le menu latéral de Home Assistant, « Garde-manger », sur ordinateur comme dans l'application Home Assistant sur téléphone. L'application est accessible hors de la maison si Home Assistant l'est.
 
 ## Sauvegardes
 

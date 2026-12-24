@@ -1,26 +1,18 @@
-import { errorMessage, getHealth, getSession, logOut, setUnauthorizedHandler } from './api.ts';
-import type { User } from '../shared/types.ts';
+import { getHealth, setUnauthorizedHandler } from './api.ts';
 import { h } from './dom.ts';
 import { handleHomeAssistantSafeArea, isEmbedded } from './home-assistant.ts';
-import { accountView } from './views/account.ts';
 import { CRATES_HASH, cratesView } from './views/crates.ts';
 import { inventoryView } from './views/inventory.ts';
-import { loginView } from './views/login.ts';
 import { ORDER_HASH, onlineOrderView } from './views/online-order.ts';
-import { setupView } from './views/setup.ts';
 import { shoppingView } from './views/shopping.ts';
 import { stockView } from './views/stock.ts';
-import { usersView } from './views/users.ts';
 
-// Screens of the logged-in app, chosen by the URL hash. The main ones are
-// linked at the top, the account ones in the footer.
+// Screens of the app, chosen by the URL hash and linked at the top.
 const pages = {
   stock: { hash: '#/', label: 'Stock' },
   crates: { hash: CRATES_HASH, label: 'Caisses' },
   inventory: { hash: '#/inventory', label: 'Inventaire' },
   shopping: { hash: '#/shopping-list', label: 'Courses' },
-  account: { hash: '#/account', label: 'Mon compte' },
-  users: { hash: '#/users', label: 'Comptes' },
 } as const;
 
 type Page = keyof typeof pages;
@@ -32,10 +24,9 @@ if (isEmbedded()) {
   handleHomeAssistantSafeArea();
 }
 
-const mainPages: readonly Page[] = ['stock', 'crates', 'inventory', 'shopping'];
-const accountPages: readonly Page[] = ['account', 'users'];
+const pageKeys: readonly Page[] = ['stock', 'crates', 'inventory', 'shopping'];
 
-function currentPage(user: User): Page {
+function currentPage(): Page {
   if (location.hash === pages.shopping.hash || location.hash === ORDER_HASH) {
     return 'shopping';
   }
@@ -45,16 +36,10 @@ function currentPage(user: User): Page {
   if (location.hash === pages.inventory.hash) {
     return 'inventory';
   }
-  if (location.hash === pages.account.hash) {
-    return 'account';
-  }
-  if (location.hash === pages.users.hash && user.isAdmin) {
-    return 'users';
-  }
   return 'stock';
 }
 
-function pageView(page: Page, user: User): HTMLElement {
+function pageView(page: Page): HTMLElement {
   switch (page) {
     case 'stock':
       return stockView();
@@ -64,72 +49,39 @@ function pageView(page: Page, user: User): HTMLElement {
       return inventoryView();
     case 'shopping':
       return location.hash === ORDER_HASH ? onlineOrderView() : shoppingView();
-    case 'account':
-      return accountView(user);
-    case 'users':
-      return usersView(user);
   }
 }
 
-function pageLinks(keys: readonly Page[], current: Page, user: User): HTMLAnchorElement[] {
-  return keys
-    .filter((key) => key !== 'users' || user.isAdmin)
-    .map((key) => h('a', { href: pages[key].hash, 'aria-current': key === current ? 'page' : undefined }, pages[key].label));
-}
-
-function createApp(root: HTMLElement, accountLinks: HTMLElement | null): void {
-  let user: User | null = null;
-
-  function show(...content: Node[]): void {
-    root.replaceChildren(...content);
-    accountLinks?.replaceChildren();
+function createApp(root: HTMLElement): void {
+  function showPage(): void {
+    const current = currentPage();
+    const links = pageKeys.map((key) =>
+      h('a', { href: pages[key].hash, 'aria-current': key === current ? 'page' : undefined }, pages[key].label),
+    );
+    root.replaceChildren(h('nav', { class: 'main-nav' }, ...links), pageView(current));
   }
 
-  function showLoggedIn(loggedIn: User): void {
-    user = loggedIn;
-    const page = currentPage(loggedIn);
-    const logoutButton = h('button', { type: 'button', class: 'link' }, 'Se déconnecter');
-    logoutButton.addEventListener('click', () => {
-      void logOut()
-        .catch(() => {})
-        .then(showLogin);
-    });
-    show(h('nav', { class: 'main-nav' }, ...pageLinks(mainPages, page, loggedIn)), pageView(page, loggedIn));
-    accountLinks?.replaceChildren(...pageLinks(accountPages, page, loggedIn), logoutButton);
+  // The Home Assistant session has expired, or the app was not opened from
+  // Home Assistant.
+  function showUnauthorized(): void {
+    const reload = h('button', { type: 'button' }, 'Recharger');
+    reload.addEventListener('click', () => location.reload());
+    root.replaceChildren(
+      h(
+        'p',
+        { class: 'message', 'data-state': 'error' },
+        'Home Assistant ne vous reconnaît plus. Rouvrez Garde-manger depuis le menu de Home Assistant.',
+      ),
+      reload,
+    );
   }
 
-  function showLogin(): void {
-    user = null;
-    show(loginView(showLoggedIn));
-  }
-
-  async function start(): Promise<void> {
-    show(h('p', { class: 'message' }, 'Chargement…'));
-    try {
-      const session = await getSession();
-      if (session.user !== null) {
-        showLoggedIn(session.user);
-      } else if (session.setupRequired) {
-        show(setupView(showLoggedIn, () => void start()));
-      } else {
-        showLogin();
-      }
-    } catch (error) {
-      console.error(error);
-      const retry = h('button', { type: 'button' }, 'Réessayer');
-      retry.addEventListener('click', () => void start());
-      show(h('p', { class: 'message', 'data-state': 'error' }, errorMessage(error)), retry);
-    }
-  }
-
-  setUnauthorizedHandler(showLogin);
+  setUnauthorizedHandler(showUnauthorized);
   window.addEventListener('hashchange', () => {
-    if (user !== null) {
-      showLoggedIn(user);
-      window.scrollTo(0, 0);
-    }
+    showPage();
+    window.scrollTo(0, 0);
   });
-  void start();
+  showPage();
 }
 
 // The footer stays empty when the server cannot be reached: the main screen
@@ -146,5 +98,5 @@ if (version !== null) {
 
 const root = document.querySelector<HTMLElement>('#app');
 if (root !== null) {
-  createApp(root, document.querySelector<HTMLElement>('#account-links'));
+  createApp(root);
 }

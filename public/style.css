@@ -98,15 +98,13 @@ html[data-embedded] main > h1 {
   border-bottom: 1px solid var(--border);
 }
 
-.main-nav a,
-#account-links a {
+.main-nav a {
   color: var(--accent);
   text-decoration: none;
   padding: 0.5rem 0;
 }
 
-.main-nav a[aria-current='page'],
-#account-links a[aria-current='page'] {
+.main-nav a[aria-current='page'] {
   color: var(--text);
   font-weight: 600;
 }
@@ -127,7 +125,6 @@ form {
 }
 
 input[type='text'],
-input[type='password'],
 input[type='search'],
 select {
   width: 100%;
@@ -186,22 +183,6 @@ button.link {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-.users {
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
-}
-
-.users li {
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.user-name {
-  margin-bottom: 0.5rem;
-  font-weight: 600;
 }
 
 .badge {
@@ -1086,7 +1067,7 @@ button.order-added[data-ready='true'] {
   border-bottom: 1px solid var(--border);
 }
 
-/* Account links and app version, discreet at the bottom of every screen. */
+/* App version, discreet at the bottom of every screen. */
 footer {
   max-width: 40rem;
   margin: 0 auto;
@@ -1096,19 +1077,6 @@ footer {
   text-align: center;
 }
 
-#account-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 1.5rem;
-  font-size: 0.875rem;
-}
-
-#account-links button.link {
-  font-size: inherit;
-}
-
-#account-links:empty,
 #version:empty {
   display: none;
 }

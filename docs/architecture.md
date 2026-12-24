@@ -6,22 +6,20 @@
 - **Code en anglais** : noms, fichiers, routes, tables et commentaires. L'interface reste en français pour la famille.
 - **Dépendances minimales** : on part de ce que fournissent le navigateur et Node.js, et chaque bibliothèque ajoutée doit être justifiée.
 - **Partagée** : tous les membres de la famille voient et modifient le même stock.
-- **Multi-appareils** : utilisable sur iPhone comme sur ordinateur, depuis un simple navigateur.
+- **Multi-appareils** : utilisable sur iPhone comme sur ordinateur, dans Home Assistant.
 
 ## Vue d'ensemble
 
-Une application web classique : un petit serveur, installé sur une machine de la maison, garde les données dans un fichier SQLite et sert une interface en HTML et CSS, avec du TypeScript compilé en JavaScript pour le navigateur.
+Une application web classique : un petit serveur, installé en add-on de Home Assistant sur une machine de la maison, garde les données dans un fichier SQLite et sert une interface en HTML et CSS, avec du TypeScript compilé en JavaScript pour le navigateur.
 
 ```
- iPhone (Safari) ─┐                 Machine à la maison
-                  │      ┌──────────────────────────────────────┐
- Ordinateur      ─┼─────►│ Serveur Node.js ──► SQLite           │
- (navigateur)     │      │ API JSON + fichiers (garde-manger.db)│
-                  │      └──────────────────────────────────────┘
-   réseau local de la maison, ou VPN depuis l'extérieur
+ iPhone          ─┐      ┌──── Machine à la maison ─────────────────────────┐
+ (app Home        │      │                                                  │
+  Assistant)      ├─────►│ Home Assistant ──► Serveur Node.js ──► SQLite    │
+ Ordinateur      ─┘      │ (connexion,        (API JSON +   (garde-manger.db)│
+ (navigateur)            │  ingress)           fichiers)                    │
+                         └──────────────────────────────────────────────────┘
 ```
-
-Sur iPhone, l'application peut être ajoutée à l'écran d'accueil (« Sur l'écran d'accueil » dans Safari). Elle s'ouvre alors en plein écran comme une application, sans passer par l'App Store.
 
 ## Choix proposés
 
@@ -30,7 +28,6 @@ Sur iPhone, l'application peut être ajoutée à l'écran d'accueil (« Sur l'é
 | Langage | TypeScript, en mode strict | Les erreurs de types sont détectées avant l'exécution, et les types sont partagés entre serveur et interface. |
 | Interface | HTML, CSS et TypeScript, sans framework | Fonctionne dans tous les navigateurs, facile à lire. Le TypeScript est compilé en JavaScript par `tsc`. |
 | Mise en page | CSS responsive, pensée d'abord pour le mobile | Une seule interface pour l'iPhone et l'ordinateur. |
-| Installation sur iPhone | Manifeste web (`manifest.webmanifest`) et icônes | Ajout à l'écran d'accueil et ouverture en plein écran. |
 | Serveur | Node.js 24 (LTS), module intégré `node:http` | Node.js exécute directement les fichiers `.ts` (suppression des types intégrée) : pas d'étape de compilation pour le serveur. |
 | Base de données | SQLite via le module intégré `node:sqlite` | Un seul fichier, rien à installer ni administrer. La base est en mode WAL : on ne la copie pas pendant que l'application écrit (voir [Fonctionnement de l'add-on](#fonctionnement-de-ladd-on)). |
 | Tests | Lanceur de tests intégré `node:test`, tests écrits en TypeScript | Aucun outil supplémentaire. |
@@ -75,24 +72,18 @@ Aucune dépendance d'exécution.
 
 ## Utilisateurs et sécurité
 
-Une gestion d'utilisateurs basique : chaque membre de la famille a son propre compte.
+L'application n'a ni compte ni mot de passe : **Home Assistant** connecte la famille et indique qui utilise l'application.
 
-- **Compte** : un nom d'utilisateur et un mot de passe.
-- **Premier lancement** : l'application demande de créer le premier compte, qui devient **administrateur**.
-- **Administrateur** : il crée les comptes des autres membres, peut réinitialiser leur mot de passe et supprimer un compte. Pas d'inscription libre.
-- **Membre** : il utilise l'application et peut changer son propre mot de passe.
-- Tous les comptes voient et modifient le même stock.
-- Chaque produit garde **qui l'a modifié en dernier** et quand, et l'historique de ses modifications (voir [Historique des produits](#historique-des-produits)).
-- Les noms sont comparés sans tenir compte des majuscules, lettres accentuées comprises : « Léa » et « LÉA » sont le même compte.
-- Les mots de passe font au moins 8 caractères. Ils sont stockés hachés avec `scrypt` (module intégré `node:crypto`, sel aléatoire, paramètres enregistrés avec chaque empreinte pour pouvoir les renforcer plus tard), jamais en clair.
-- Une fois connecté, l'appareil garde une session (cookie `HttpOnly`, `SameSite=Strict`) pour ne pas redemander le mot de passe à chaque fois. La session dure 90 jours et se prolonge toute seule quand l'appareil s'en sert : un téléphone utilisé chaque semaine reste connecté.
-- Les sessions sont stockées en base et peuvent être révoquées. La base ne contient qu'une empreinte (SHA-256) de chaque jeton : la lire ne permet pas d'ouvrir une session.
-- Changer son mot de passe déconnecte ses autres appareils. Une réinitialisation par l'administrateur, ou la suppression du compte, déconnecte tous les appareils du compte.
-- L'administrateur ne peut pas supprimer son propre compte : il reste toujours au moins un administrateur.
-- Les requêtes de l'API qui envoient des données doivent les déclarer en JSON (`Content-Type: application/json`), sinon elles sont refusées (415). Avec `SameSite=Strict`, cela empêche un autre site d'agir sur l'application avec la session d'un membre de la famille.
-- À la maison, l'application est servie en HTTP simple : le cookie ne peut pas être marqué `Secure`. Il l'est automatiquement quand un proxy HTTPS place devant l'application l'en-tête `X-Forwarded-Proto: https`.
-- Derrière l'ingress de Home Assistant, le cookie est limité au préfixe de l'add-on, donné par l'en-tête `X-Ingress-Path` : il n'est pas envoyé au reste de Home Assistant. Une valeur qui n'est pas un simple chemin est ignorée.
-- Pas de récupération de mot de passe par e-mail : l'administrateur le réinitialise.
+- L'application s'ouvre uniquement par l'**ingress** de Home Assistant. Son Supervisor vérifie la session, puis transmet chaque requête avec le nom de la personne : `X-Remote-User-Display-Name` (nom affiché) ou, à défaut, `X-Remote-User-Name`. La lecture est dans `server/home-assistant.ts`.
+- N'importe qui pourrait écrire ces en-têtes : ils ne sont lus que sur les requêtes venant de l'adresse du Supervisor, `172.30.32.2`, la même sur toutes les installations. Toute autre requête à l'API est refusée (401), sauf `/api/health`.
+- Une requête sans nom est refusée aussi : l'application ne suppose jamais qui l'utilise.
+- L'add-on ne publie aucun port sur le réseau local.
+- Tous les membres voient et modifient le même stock, sans rôle d'administrateur. L'option `panel_admin: false` montre l'application à tous les utilisateurs de Home Assistant, pas seulement à ses administrateurs.
+- Seul le **nom** est enregistré, avec chaque modification : chaque produit garde qui l'a modifié en dernier et quand, et l'historique de ses modifications (voir [Historique des produits](#historique-des-produits)). Changer de nom dans Home Assistant ne réécrit pas le passé.
+- Les requêtes de l'API qui envoient des données doivent les déclarer en JSON (`Content-Type: application/json`), sinon elles sont refusées (415). Cela empêche le formulaire d'un autre site d'agir sur l'application.
+- **En développement**, sans Home Assistant, la variable `DEV_USER` donne le nom de l'utilisateur. Le serveur n'écoute alors que sur l'ordinateur (`127.0.0.1`).
+
+Jusqu'à la version 2.1.4, l'application avait ses propres comptes. La migration vers la version 3.0.0 recopie leurs noms dans les produits, puis supprime les comptes et les sessions ; l'historique contenait déjà les noms.
 
 ## Utilisation à plusieurs
 
@@ -107,12 +98,6 @@ Une gestion d'utilisateurs basique : chaque membre de la famille a son propre co
 Les noms des tables et colonnes sont en anglais, en `snake_case`.
 
 ```
-users                     comptes de la famille
-  id, name, name_key (nom en minuscules, unique), password_hash, is_admin (booléen), created_at
-
-sessions                  sessions de connexion
-  id (jeton aléatoire), user_id, expires_at
-
 categories                catégories de produits
   id, name, name_key (nom en minuscules, unique), position (ordre d'affichage)
 
@@ -120,7 +105,7 @@ products                  produits suivis en stock
   id, name, category_id, unit,
   quantity, wanted_quantity (quantité voulue après les courses),
   min_quantity et target_quantity (seuil et cible d'avant la version 2.0.0, gardés mais plus utilisés),
-  updated_by (user_id), updated_at
+  updated_by_name (nom dans Home Assistant), updated_at
 
 extra_items               articles ponctuels ajoutés à la main à la liste de courses
   id, name, checked (coché, jusqu'à la validation des achats)
@@ -151,7 +136,7 @@ shopping_checks           produits cochés dans la liste de courses, jusqu'à la
   product_id (supprimé avec le produit), quantity (quantité achetée)
 
 product_events            historique des modifications des produits
-  id, product_id (sans clé étrangère), product_name, user_id, user_name,
+  id, product_id (sans clé étrangère), product_name, user_name,
   kind ('created', 'adjusted', 'counted', 'purchased', 'edited', 'deleted'),
   quantity_before, quantity_after (vides si la quantité n'a pas changé),
   changes (JSON : champs de la fiche changés, avant et après), created_at
@@ -196,7 +181,7 @@ Avant les courses, la famille compte ce qu'il reste, caisse par caisse.
 
 - Chaque modification réelle d'un produit enregistre un événement : création, `+` ou `−`, inventaire, achat validé, fiche modifiée, suppression. Il garde l'auteur, l'heure, la quantité avant et après, et les champs de la fiche changés. Rien n'est enregistré si rien ne change (un `−` à 0, une fiche enregistrée sans modification).
 - L'événement est écrit dans la même transaction que la modification : l'un n'existe pas sans l'autre.
-- Les noms (produit, auteur, catégorie) sont copiés au moment de l'événement : supprimer un compte ou renommer une catégorie ne réécrit pas le passé.
+- Les noms (produit, auteur, catégorie) sont copiés au moment de l'événement : renommer une personne ou une catégorie ne réécrit pas le passé.
 - L'historique d'un produit supprimé est gardé. Un identifiant de produit n'est donc jamais réutilisé : un nouveau produit prend un identifiant plus grand que tous ceux des produits et de l'historique.
 - L'historique est gardé sans limite (quelques Mo par an). Il commence avec la version 1.3.0 : les modifications plus anciennes ne sont pas connues.
 - En base, chaque appui sur `+` ou `−` est un événement ; l'écran regroupe ceux d'une même personne, dans le même sens et à moins de 5 minutes d'intervalle (« −3 (3 fois) »).
@@ -213,13 +198,6 @@ Les tables sont déclarées `STRICT` (SQLite vérifie le type de chaque valeur) 
 | Méthode | Chemin | Rôle |
 |---|---|---|
 | `GET` | `/api/health` | Vérifier que le serveur répond et connaître la version de l'application, affichée en pied de page (sans connexion) |
-| `GET` | `/api/session` | Savoir qui est connecté sur l'appareil et si le premier compte reste à créer (sans connexion) |
-| `POST` | `/api/setup` | Créer le premier compte administrateur, uniquement si aucun compte n'existe (sans connexion) |
-| `POST` | `/api/login` | Se connecter avec son nom et son mot de passe (sans connexion) |
-| `POST` | `/api/logout` | Se déconnecter (sans connexion, pour qu'un appareil à la session expirée puisse effacer son cookie) |
-| `PUT` | `/api/me/password` | Changer son mot de passe |
-| `GET` / `POST` | `/api/users` | Lister ou créer des comptes (administrateur) |
-| `PUT` / `DELETE` | `/api/users/:id` | Réinitialiser le mot de passe ou supprimer un compte (administrateur) |
 | `GET` | `/api/products` | Lister les produits |
 | `POST` | `/api/products` | Ajouter un produit |
 | `PUT` | `/api/products/:id` | Modifier un produit |
@@ -246,7 +224,7 @@ Les tables sont déclarées `STRICT` (SQLite vérifie le type de chaque valeur) 
 | `POST` | `/api/inventory/done-crates` | Marquer une caisse comme faite (`{ "inventoryId": 4, "crateId": 2 }`, `null` pour « Sans caisse ») |
 | `POST` | `/api/inventory/apply` | Remplacer le stock par les totaux comptés (`{ "inventoryId": 4 }`) |
 
-Toutes les routes exigent une session valide, sauf celles marquées « sans connexion » : sinon le serveur répond 401. Les routes des comptes (`/api/users`) sont réservées aux administrateurs (403 pour les autres). Chaque route déclare son niveau d'accès (`access` dans `server/router.ts` : `public`, `user` par défaut, ou `admin`), et le serveur le vérifie avant d'appeler la route.
+Toutes les routes exigent un utilisateur de Home Assistant, sauf celle marquée « sans connexion » : sinon le serveur répond 401. Chaque route déclare son niveau d'accès (`access` dans `server/router.ts` : `public`, ou `user` par défaut), et le serveur le vérifie avant d'appeler la route.
 
 Les messages d'erreur de l'API sont en anglais ; l'interface affiche ses propres messages en français selon le code de réponse.
 
@@ -262,9 +240,7 @@ server/                 exécuté directement par Node.js
   static.ts             service des fichiers de public/
   database.ts           accès à SQLite, création des tables, migrations et transactions
   shopping-list.ts      calcul de la liste de courses (logique métier)
-  auth.ts               mots de passe, sessions et cookie de session
-  users.ts              lecture et écriture des comptes en base
-  account-routes.ts     routes de l'API pour la connexion et les comptes
+  home-assistant.ts     qui utilise l'application, d'après Home Assistant
   products.ts           lecture et écriture des produits et catégories en base
   product-routes.ts     routes de l'API pour les produits et catégories
   crates.ts             lecture et écriture des caisses et de leurs produits en base
@@ -282,11 +258,10 @@ client/                 compilé par tsc vers public/js/client/
   order-progress.ts     avancement de la commande guidée, gardé sur l'appareil
   dom.ts                petites fonctions pour construire l'interface
   format.ts             formats français des quantités, heures et jours
-  views/                écrans (installation, connexion, compte, comptes, stock, historique d'un produit, caisses, inventaire, courses, commande guidée)
+  views/                écrans (stock, historique d'un produit, caisses, inventaire, courses, commande guidée)
                         et parties d'écran (formulaire de produit, liens de commande, catégories, filtres)
 shared/
   types.ts              types partagés entre serveur et interface
-  accounts.ts           règles des comptes (longueur du nom et du mot de passe), communes aux deux
   products.ts           règles du stock (validation, variations de quantité, regroupement, recherche)
   inventory.ts          règles de l'inventaire (caisses à compter, totaux, touchers groupés)
   online-order.ts       règles de la commande guidée (ordre des produits, sites connus)
@@ -294,8 +269,7 @@ shared/
 public/                 servi tel quel par le serveur
   index.html
   style.css
-  manifest.webmanifest  manifeste pour l'ajout à l'écran d'accueil
-  apple-touch-icon.png, icon-192.png, icon-512.png
+  icon-192.png
   js/                   généré par la compilation, non versionné
 scripts/
   dev.ts                mode développement (compilation et serveur en continu)
@@ -305,7 +279,7 @@ tests/
   *.test.ts
 home-assistant/         add-on Home Assistant (étape 5)
   garde-manger/
-    config.yaml         description de l'add-on : version, architectures, ingress, port, image
+    config.yaml         description de l'add-on : version, architectures, ingress, image
     DOCS.md             documentation affichée dans Home Assistant
     CHANGELOG.md        journal des versions
     icon.png
@@ -347,15 +321,12 @@ Une version est publiée par le workflow « Release », lancé à la main sur `m
 
 - **Démarrage automatique** : Home Assistant démarre l'add-on avec le serveur et le relance s'il s'arrête (option « Chien de garde »).
 - **Données** : la base est dans le dossier persistant de l'add-on (`DATABASE_PATH=/data/garde-manger.db`), conservé lors des mises à jour.
-- **Ingress** : l'application s'ouvre dans le menu latéral de Home Assistant, sans port à ouvrir, derrière la connexion de Home Assistant. L'ingress sert l'application sous un préfixe (`/api/hassio_ingress/<jeton>/`) : l'interface utilise donc des chemins relatifs (`api/...`, `style.css`), et le cookie de session est limité à ce préfixe (en-tête `X-Ingress-Path`).
+- **Ingress** : l'application s'ouvre dans le menu latéral de Home Assistant, sans port à ouvrir, derrière la connexion de Home Assistant. L'ingress sert l'application sous un préfixe (`/api/hassio_ingress/<jeton>/`) : l'interface utilise donc des chemins relatifs (`api/...`, `style.css`).
 - **Affichage dans Home Assistant** : la page sait qu'elle est dans le cadre de Home Assistant (`window.self !== window.top`). Elle masque alors son titre, que la barre de Home Assistant affiche déjà, et ignore la zone de l'encoche en haut. Elle demande aussi à gérer elle-même les marges de l'écran (message `home-assistant/subscribe-properties` avec `handleSafeArea`, dans `client/home-assistant.ts`) : Home Assistant étend alors le cadre jusqu'en bas de l'écran et envoie la hauteur de la barre d'accueil de l'iPhone, que la page garde libre (`--inset-bottom`). Une version de Home Assistant qui ignore ce message garde sa propre marge.
-- **Port direct** : l'add-on expose aussi le port `3000` sur le réseau local (par exemple `http://homeassistant.local:3000`), pour ajouter l'application à l'écran d'accueil de l'iPhone sans passer par l'application Home Assistant. Les comptes de l'application restent nécessaires dans les deux cas.
 - **Sauvegarde** : le dossier `/data` est inclus dans les sauvegardes de Home Assistant, qu'on peut envoyer vers un autre support (NAS, cloud). La base étant en mode WAL, copier ses fichiers pendant une écriture pourrait sauvegarder une base incohérente. L'add-on est donc **arrêté pendant la sauvegarde** (`backup: cold`) : à l'arrêt, le serveur ferme la base, SQLite reporte le journal WAL dans le fichier principal, et la sauvegarde copie une base complète et fermée. L'application est indisponible quelques secondes, puis Home Assistant la redémarre.
   - Une sauvegarde à chaud (`backup_pre` qui ferait une copie avec `VACUUM INTO`) a été écartée : Home Assistant ne lance pas cette commande quand l'add-on est arrêté, et la restauration devrait choisir entre la base et sa copie. Pour une application familiale, quelques secondes d'arrêt pendant la sauvegarde nocturne ne gênent pas.
 
 ### Accès
 
-- **À la maison** : depuis le réseau Wi-Fi, par Home Assistant ou par le port direct. Il faut donner au serveur une adresse fixe sur le réseau local, via la box.
-- **Hors de la maison** (pour consulter la liste au magasin) : la solution recommandée est un **VPN**, avec l'add-on Tailscale de Home Assistant et l'application Tailscale sur les téléphones. L'application reste invisible depuis Internet, sans ouvrir de port sur la box. Si Home Assistant est déjà accessible de l'extérieur (Home Assistant Cloud par exemple), l'ingress permet aussi d'y accéder par l'application Home Assistant.
-
-L'accès depuis Internet sans VPN (ouverture de port et HTTPS) est déconseillé : il expose l'application et demande plus de maintenance.
+- **À la maison** : par Home Assistant, dans le navigateur ou dans son application.
+- **Hors de la maison** (pour consulter la liste au magasin) : l'application est accessible quand Home Assistant l'est. Le choix de cet accès revient à chaque foyer.

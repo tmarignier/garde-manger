@@ -3,9 +3,6 @@ import type {
   Category,
   Crate,
   CrateProductsRequest,
-  ChangePasswordRequest,
-  CreateUserRequest,
-  CredentialsRequest,
   ApplyInventoryRequest,
   DoneCrateRequest,
   ErrorResponse,
@@ -19,13 +16,10 @@ import type {
   ProductHistoryResponse,
   ProductRequest,
   PurchasesRequest,
-  ResetPasswordRequest,
-  SessionResponse,
   ShopLink,
   ShoppingListResponse,
   StartInventoryRequest,
   UpdateProductRequest,
-  User,
 } from '../shared/types.ts';
 
 export class ApiError extends Error {
@@ -38,7 +32,8 @@ export class ApiError extends Error {
   }
 }
 
-// Called when the server answers 401: the session has expired or was revoked.
+// Called on a 401: the Home Assistant session has expired, or it did not say
+// who is using the app.
 let onUnauthorized: () => void = () => {};
 
 export function setUnauthorizedHandler(handler: () => void): void {
@@ -57,8 +52,7 @@ async function request(method: string, path: string, body?: unknown, signal?: Ab
   const response = await fetch(path, init);
   const data: unknown = response.status === 204 ? undefined : await response.json().catch(() => undefined);
   if (!response.ok) {
-    // A failed login is not an expired session.
-    if (response.status === 401 && path !== 'api/login') {
+    if (response.status === 401) {
       onUnauthorized();
     }
     throw new ApiError(response.status, isErrorResponse(data) ? data.error : response.statusText);
@@ -87,77 +81,12 @@ function isHealthResponse(value: unknown): value is HealthResponse {
   return isRecord(value) && value['ok'] === true && typeof value['version'] === 'string';
 }
 
-function isUser(value: unknown): value is User {
-  return (
-    isRecord(value) &&
-    typeof value['id'] === 'number' &&
-    typeof value['name'] === 'string' &&
-    typeof value['isAdmin'] === 'boolean' &&
-    typeof value['createdAt'] === 'string'
-  );
-}
-
-function readUser(data: unknown): User {
-  if (!isRecord(data) || !isUser(data['user'])) {
-    throw new Error('Unexpected user response');
-  }
-  return data['user'];
-}
-
 export async function getHealth(): Promise<HealthResponse> {
   const data = await request('GET', 'api/health');
   if (!isHealthResponse(data)) {
     throw new Error('Unexpected health response');
   }
   return data;
-}
-
-export async function getSession(): Promise<SessionResponse> {
-  const data = await request('GET', 'api/session');
-  if (
-    !isRecord(data) ||
-    typeof data['setupRequired'] !== 'boolean' ||
-    (data['user'] !== null && !isUser(data['user']))
-  ) {
-    throw new Error('Unexpected session response');
-  }
-  return { user: data['user'], setupRequired: data['setupRequired'] };
-}
-
-export async function setUp(credentials: CredentialsRequest): Promise<User> {
-  return readUser(await request('POST', 'api/setup', credentials));
-}
-
-export async function logIn(credentials: CredentialsRequest): Promise<User> {
-  return readUser(await request('POST', 'api/login', credentials));
-}
-
-export async function logOut(): Promise<void> {
-  await request('POST', 'api/logout');
-}
-
-export async function changePassword(change: ChangePasswordRequest): Promise<void> {
-  await request('PUT', 'api/me/password', change);
-}
-
-export async function listUsers(): Promise<User[]> {
-  const data = await request('GET', 'api/users');
-  if (!isRecord(data) || !Array.isArray(data['users']) || !data['users'].every(isUser)) {
-    throw new Error('Unexpected users response');
-  }
-  return data['users'];
-}
-
-export async function createUser(user: CreateUserRequest): Promise<User> {
-  return readUser(await request('POST', 'api/users', user));
-}
-
-export async function resetPassword(id: number, reset: ResetPasswordRequest): Promise<void> {
-  await request('PUT', `api/users/${id}`, reset);
-}
-
-export async function deleteUser(id: number): Promise<void> {
-  await request('DELETE', `api/users/${id}`);
 }
 
 function isNumberOrNull(value: unknown): value is number | null {

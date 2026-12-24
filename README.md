@@ -13,7 +13,7 @@ npm run dev
 
 L'application est alors disponible sur <http://localhost:3000>. Les données sont enregistrées dans `data/garde-manger.db`.
 
-Au premier lancement, l'application demande de créer le premier compte, qui devient administrateur. Il crée ensuite les comptes des autres membres de la famille depuis l'écran « Comptes ».
+En production, c'est Home Assistant qui indique qui utilise l'application. En développement, `npm run dev` le remplace par un utilisateur « Dev » (`DEV_USER=Léa npm run dev` pour un autre nom), et l'application n'est accessible que depuis l'ordinateur.
 
 ## Installer
 
@@ -21,7 +21,7 @@ L'application s'installe comme add-on Home Assistant, en ajoutant ce dépôt dan
 
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Ftmarignier%2Fgarde-manger)
 
-Le [guide d'installation](docs/installation.md) détaille l'installation, les comptes, l'accès depuis les téléphones et l'installation sans Home Assistant.
+Le [guide d'installation](docs/installation.md) détaille l'installation, l'accès de la famille et les mises à jour.
 
 ## Documentation
 
@@ -29,7 +29,7 @@ Le [guide d'installation](docs/installation.md) détaille l'installation, les co
 - [Fonctionnalités](docs/fonctionnalites.md) : le périmètre de la première version et la suite.
 - [Architecture](docs/architecture.md) : les choix techniques.
 - [Plan de développement](docs/plan.md) : les étapes pour construire la première version.
-- [Installation](docs/installation.md) : l'add-on Home Assistant, les téléphones, l'accès depuis l'extérieur, les mises à jour et l'installation sans Home Assistant.
+- [Installation](docs/installation.md) : l'add-on Home Assistant, l'accès de la famille, les sauvegardes et les mises à jour.
 - [Publier une version](docs/publication.md) : pour le mainteneur, la publication des versions et les tests d'une version de développement.
 
 Les conventions de développement sont dans [CLAUDE.md](CLAUDE.md).

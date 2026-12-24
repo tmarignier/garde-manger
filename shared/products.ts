@@ -12,6 +12,12 @@ export const SHOP_URL_MAX_LENGTH = 2000;
 export const SHOP_LINK_LABEL_MAX_LENGTH = 50;
 export const SHOP_LINKS_MAX = 10;
 
+// The key two names are compared by: 'Épicerie' and 'épicerie' are the same
+// category.
+export function nameKey(name: string): string {
+  return name.normalize('NFC').trim().toLocaleLowerCase('fr');
+}
+
 // Quantities keep three decimals (grams for a kilo), which also removes
 // floating point noise such as 0.1 + 0.2 = 0.30000000000000004.
 export function roundQuantity(value: number): number {

@@ -4,26 +4,22 @@ import type { Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { openDatabase } from '../server/database.ts';
-import { createApp } from '../server/server.ts';
 import type { Category, Product, ProductRequest } from '../shared/types.ts';
-import { Device } from './helpers.ts';
+import { Device, createTestApp } from './helpers.ts';
 
 describe('products API', () => {
   let db: DatabaseSync;
   let server: Server;
-  let admin: Device;
-  let member: Device;
+  let thibault: Device;
+  let lea: Device;
 
   beforeEach(async () => {
     db = openDatabase(':memory:');
-    server = createApp({ db, publicDir: '/nonexistent' });
+    server = createTestApp(db);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    admin = new Device(baseUrl);
-    assert.equal((await admin.request('POST', '/api/setup', { name: 'Thibault', password: 'admin-password' })).status, 200);
-    assert.equal((await admin.request('POST', '/api/users', { name: 'Léa', password: 'lea-password' })).status, 201);
-    member = new Device(baseUrl);
-    assert.equal((await member.request('POST', '/api/login', { name: 'Léa', password: 'lea-password' })).status, 200);
+    thibault = new Device(baseUrl, 'Thibault');
+    lea = new Device(baseUrl, 'Léa');
   });
 
   afterEach(async () => {
@@ -58,16 +54,16 @@ describe('products API', () => {
   }
 
   it('requires a session', async () => {
-    const anonymous = new Device(admin.baseUrl);
+    const anonymous = new Device(thibault.baseUrl, null);
     assert.equal((await anonymous.request('GET', '/api/products')).status, 401);
     assert.equal((await anonymous.request('GET', '/api/categories')).status, 401);
     assert.equal((await anonymous.request('POST', '/api/products/1/adjust', { delta: 1 })).status, 401);
   });
 
   it('adds categories at the end of the list and refuses duplicates', async () => {
-    await createCategory(admin, 'Épicerie salée');
-    await createCategory(member, ' Boissons ');
-    const list = await admin.request('GET', '/api/categories');
+    await createCategory(thibault, 'Épicerie salée');
+    await createCategory(lea, ' Boissons ');
+    const list = await thibault.request('GET', '/api/categories');
     assert.deepEqual(
       (list.body as { categories: Category[] }).categories.map((category) => [category.name, category.position]),
       [
@@ -75,43 +71,43 @@ describe('products API', () => {
         ['Boissons', 1],
       ],
     );
-    assert.equal((await admin.request('POST', '/api/categories', { name: 'ÉPICERIE SALÉE' })).status, 409);
-    assert.equal((await admin.request('POST', '/api/categories', { name: '  ' })).status, 400);
+    assert.equal((await thibault.request('POST', '/api/categories', { name: 'ÉPICERIE SALÉE' })).status, 409);
+    assert.equal((await thibault.request('POST', '/api/categories', { name: '  ' })).status, 400);
   });
 
   it('renames a category for all its products', async () => {
-    const category = await createCategory(admin, 'Epicerie');
-    const drinks = await createCategory(admin, 'Boissons');
-    const product = await createProduct(admin, { categoryId: category.id });
+    const category = await createCategory(thibault, 'Epicerie');
+    const drinks = await createCategory(thibault, 'Boissons');
+    const product = await createProduct(thibault, { categoryId: category.id });
 
-    const renamed = await member.request('PUT', `/api/categories/${category.id}`, { name: ' Épicerie salée ' });
+    const renamed = await lea.request('PUT', `/api/categories/${category.id}`, { name: ' Épicerie salée ' });
     assert.equal(renamed.status, 200);
     assert.deepEqual((renamed.body as { category: Category }).category, {
       id: category.id,
       name: 'Épicerie salée',
       position: 0,
     });
-    const products = (await admin.request('GET', '/api/products')).body as { products: Product[] };
+    const products = (await thibault.request('GET', '/api/products')).body as { products: Product[] };
     assert.equal(products.products.find((existing) => existing.id === product.id)?.categoryId, category.id);
-    const list = (await admin.request('GET', '/api/categories')).body as { categories: Category[] };
+    const list = (await thibault.request('GET', '/api/categories')).body as { categories: Category[] };
     assert.deepEqual(
       list.categories.map((existing) => existing.name),
       ['Épicerie salée', 'Boissons'],
     );
 
     // Changing only the case is not a duplicate of itself.
-    assert.equal((await admin.request('PUT', `/api/categories/${category.id}`, { name: 'ÉPICERIE SALÉE' })).status, 200);
-    assert.equal((await admin.request('PUT', `/api/categories/${drinks.id}`, { name: 'épicerie salée' })).status, 409);
-    assert.equal((await admin.request('PUT', `/api/categories/${drinks.id}`, { name: ' ' })).status, 400);
-    assert.equal((await admin.request('PUT', '/api/categories/999', { name: 'Hygiène' })).status, 404);
-    assert.equal((await admin.request('PUT', '/api/categories/abc', { name: 'Hygiène' })).status, 404);
-    const anonymous = new Device(admin.baseUrl);
+    assert.equal((await thibault.request('PUT', `/api/categories/${category.id}`, { name: 'ÉPICERIE SALÉE' })).status, 200);
+    assert.equal((await thibault.request('PUT', `/api/categories/${drinks.id}`, { name: 'épicerie salée' })).status, 409);
+    assert.equal((await thibault.request('PUT', `/api/categories/${drinks.id}`, { name: ' ' })).status, 400);
+    assert.equal((await thibault.request('PUT', '/api/categories/999', { name: 'Hygiène' })).status, 404);
+    assert.equal((await thibault.request('PUT', '/api/categories/abc', { name: 'Hygiène' })).status, 404);
+    const anonymous = new Device(thibault.baseUrl, null);
     assert.equal((await anonymous.request('PUT', `/api/categories/${drinks.id}`, { name: 'Hygiène' })).status, 401);
   });
 
   it('adds a product and records who added it', async () => {
-    const category = await createCategory(admin, 'Épicerie salée');
-    const created = await createProduct(member, {
+    const category = await createCategory(thibault, 'Épicerie salée');
+    const created = await createProduct(lea, {
       name: ' Pâtes ',
       categoryId: category.id,
       quantity: 1.5,
@@ -132,7 +128,7 @@ describe('products API', () => {
         updatedAt: '',
       },
     );
-    const list = await admin.request('GET', '/api/products');
+    const list = await thibault.request('GET', '/api/products');
     assert.deepEqual((list.body as { products: Product[] }).products, [created]);
   });
 
@@ -158,17 +154,17 @@ describe('products API', () => {
       { ...valid, shopLinks: Array.from({ length: 11 }, () => ({ url: 'https://lafourche.fr/pates' })) },
     ];
     for (const body of invalid) {
-      assert.equal((await admin.request('POST', '/api/products', body)).status, 400, JSON.stringify(body));
+      assert.equal((await thibault.request('POST', '/api/products', body)).status, 400, JSON.stringify(body));
     }
     // The unit is optional.
     const { unit: _unit, ...minimal } = valid;
-    assert.equal((await admin.request('POST', '/api/products', minimal)).status, 201);
+    assert.equal((await thibault.request('POST', '/api/products', minimal)).status, 201);
   });
 
   it('edits a product and records who changed it', async () => {
-    const created = await createProduct(admin);
-    const category = await createCategory(admin, 'Épicerie salée');
-    const response = await member.request('PUT', `/api/products/${created.id}`, {
+    const created = await createProduct(thibault);
+    const category = await createCategory(thibault, 'Épicerie salée');
+    const response = await lea.request('PUT', `/api/products/${created.id}`, {
       name: 'Pâtes complètes',
       categoryId: category.id,
       unit: 'paquets',
@@ -183,15 +179,15 @@ describe('products API', () => {
     assert.equal(updated.wantedQuantity, 5);
     assert.equal(updated.updatedByName, 'Léa');
 
-    const missing = await admin.request('PUT', '/api/products/999', { ...updated, categoryId: null });
+    const missing = await thibault.request('PUT', '/api/products/999', { ...updated, categoryId: null });
     assert.equal(missing.status, 404);
   });
 
   it('keeps the stock when an edit does not send the quantity', async () => {
-    const created = await createProduct(admin, { quantity: 2 });
-    await adjust(member, created.id, -1);
+    const created = await createProduct(thibault, { quantity: 2 });
+    await adjust(lea, created.id, -1);
     const { quantity: _quantity, ...fields } = created;
-    const response = await admin.request('PUT', `/api/products/${created.id}`, { ...fields, name: 'Spaghetti' });
+    const response = await thibault.request('PUT', `/api/products/${created.id}`, { ...fields, name: 'Spaghetti' });
     assert.equal(response.status, 200);
     const updated = (response.body as { product: Product }).product;
     assert.equal(updated.name, 'Spaghetti');
@@ -199,7 +195,7 @@ describe('products API', () => {
   });
 
   it('saves, keeps and removes the links to the product on online shops', async () => {
-    const created = await createProduct(admin, {
+    const created = await createProduct(thibault, {
       shopLinks: [
         { label: ' Barilla 500 g ', url: ' https://www.lafourche.fr/products/barilla ' },
         { label: '', url: 'lafourche.fr/products/pates-bio' },
@@ -213,10 +209,10 @@ describe('products API', () => {
     const { shopLinks: _shopLinks, ...fields } = created;
 
     // An edit without the links keeps them.
-    const kept = await member.request('PUT', `/api/products/${created.id}`, { ...fields, name: 'Spaghetti' });
+    const kept = await lea.request('PUT', `/api/products/${created.id}`, { ...fields, name: 'Spaghetti' });
     assert.deepEqual((kept.body as { product: Product }).product.shopLinks, links);
 
-    const reordered = await member.request('PUT', `/api/products/${created.id}`, {
+    const reordered = await lea.request('PUT', `/api/products/${created.id}`, {
       ...fields,
       shopLinks: [links[1], { url: 'https://lafourche.fr/products/rummo' }],
     });
@@ -224,46 +220,46 @@ describe('products API', () => {
       links[1],
       { label: '', url: 'https://lafourche.fr/products/rummo' },
     ]);
-    const list = await admin.request('GET', '/api/products');
+    const list = await thibault.request('GET', '/api/products');
     assert.deepEqual((list.body as { products: Product[] }).products[0]?.shopLinks.length, 2);
 
-    const removed = await member.request('PUT', `/api/products/${created.id}`, { ...fields, shopLinks: [] });
+    const removed = await lea.request('PUT', `/api/products/${created.id}`, { ...fields, shopLinks: [] });
     assert.deepEqual((removed.body as { product: Product }).product.shopLinks, []);
   });
 
   it('deletes the links of a deleted product', async () => {
-    const created = await createProduct(admin, { shopLinks: [{ label: '', url: 'https://lafourche.fr/p' }] });
-    assert.equal((await admin.request('DELETE', `/api/products/${created.id}`)).status, 204);
+    const created = await createProduct(thibault, { shopLinks: [{ label: '', url: 'https://lafourche.fr/p' }] });
+    assert.equal((await thibault.request('DELETE', `/api/products/${created.id}`)).status, 204);
     assert.equal(db.prepare('SELECT count(*) AS count FROM shop_links').get()?.['count'], 0);
   });
 
   it('deletes a product', async () => {
-    const created = await createProduct(admin);
-    assert.equal((await member.request('DELETE', `/api/products/${created.id}`)).status, 204);
-    assert.equal((await member.request('DELETE', `/api/products/${created.id}`)).status, 404);
-    assert.deepEqual((await admin.request('GET', '/api/products')).body, { products: [] });
-    assert.equal((await admin.request('DELETE', '/api/products/abc')).status, 404);
+    const created = await createProduct(thibault);
+    assert.equal((await lea.request('DELETE', `/api/products/${created.id}`)).status, 204);
+    assert.equal((await lea.request('DELETE', `/api/products/${created.id}`)).status, 404);
+    assert.deepEqual((await thibault.request('GET', '/api/products')).body, { products: [] });
+    assert.equal((await thibault.request('DELETE', '/api/products/abc')).status, 404);
   });
 
   it('adjusts quantities by a delta and records who did it', async () => {
-    const created = await createProduct(admin, { quantity: 2 });
-    const removed = await adjust(member, created.id, -1);
+    const created = await createProduct(thibault, { quantity: 2 });
+    const removed = await adjust(lea, created.id, -1);
     assert.equal(removed.status, 200);
     assert.equal(removed.product.quantity, 1);
     assert.equal(removed.product.updatedByName, 'Léa');
-    assert.equal((await adjust(admin, created.id, 1)).product.quantity, 2);
+    assert.equal((await adjust(thibault, created.id, 1)).product.quantity, 2);
   });
 
   it('counts adjustments sent at the same time', async () => {
-    const created = await createProduct(admin, { quantity: 10 });
-    await Promise.all([adjust(admin, created.id, -1), adjust(member, created.id, -1), adjust(member, created.id, -1)]);
-    const list = await admin.request('GET', '/api/products');
+    const created = await createProduct(thibault, { quantity: 10 });
+    await Promise.all([adjust(thibault, created.id, -1), adjust(lea, created.id, -1), adjust(lea, created.id, -1)]);
+    const list = await thibault.request('GET', '/api/products');
     assert.equal((list.body as { products: Product[] }).products[0]?.quantity, 7);
   });
 
   it('keeps the quantity at zero when removing from an empty stock', async () => {
-    const created = await createProduct(admin, { quantity: 0 });
-    const response = await adjust(member, created.id, -1);
+    const created = await createProduct(thibault, { quantity: 0 });
+    const response = await adjust(lea, created.id, -1);
     assert.equal(response.status, 200);
     assert.equal(response.product.quantity, 0);
     // Nothing changed, so the product is not marked as changed by Léa.
@@ -271,21 +267,10 @@ describe('products API', () => {
   });
 
   it('validates adjustments', async () => {
-    const created = await createProduct(admin);
+    const created = await createProduct(thibault);
     for (const delta of [0, '1', null, 1e9]) {
-      assert.equal((await adjust(admin, created.id, delta)).status, 400, String(delta));
+      assert.equal((await adjust(thibault, created.id, delta)).status, 400, String(delta));
     }
-    assert.equal((await adjust(admin, 999, 1)).status, 404);
-  });
-
-  it('keeps products when the account of their last editor is deleted', async () => {
-    const created = await createProduct(member);
-    const users = (await admin.request('GET', '/api/users')).body as { users: { id: number; name: string }[] };
-    const lea = users.users.find((user) => user.name === 'Léa');
-    assert.ok(lea);
-    assert.equal((await admin.request('DELETE', `/api/users/${lea.id}`)).status, 204);
-    const list = (await admin.request('GET', '/api/products')).body as { products: Product[] };
-    assert.equal(list.products[0]?.id, created.id);
-    assert.equal(list.products[0]?.updatedByName, null);
+    assert.equal((await adjust(thibault, 999, 1)).status, 404);
   });
 });

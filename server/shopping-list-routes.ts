@@ -117,7 +117,7 @@ export const shoppingListRoutes: readonly Route[] = [
           if (product !== null) {
             bought = true;
             const before = findProductSnapshot(context.db, product.id);
-            updateQuantity(context.db, product.id, applyAdjustment(product.quantity, purchase.quantity), user.id, now);
+            updateQuantity(context.db, product.id, applyAdjustment(product.quantity, purchase.quantity), user.name, now);
             const after = findProductSnapshot(context.db, product.id);
             recordProductEvent(context.db, product.id, 'purchased', before, after, user, now);
           }

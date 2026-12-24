@@ -24,7 +24,7 @@ Avant chaque commit : `npm run typecheck` et `npm test` doivent passer. L'intég
 
 ## Configuration
 
-- Variables d'environnement : `PORT` (défaut `3000`) et `DATABASE_PATH` (défaut `./data/garde-manger.db`).
+- Variables d'environnement : `PORT` (défaut `3000`), `DATABASE_PATH` (défaut `./data/garde-manger.db`) et `DEV_USER` (développement sans Home Assistant : nom de l'utilisateur, accès limité à l'ordinateur ; `npm run dev` le met à « Dev »).
 - Les dossiers `data/`, `public/js/` et `dist/` ne sont pas versionnés.
 - L'interface utilise des chemins relatifs (`api/...`, jamais `/api/...`) pour fonctionner derrière l'ingress de Home Assistant.
 
@@ -62,8 +62,7 @@ Vocabulaire du domaine, à utiliser partout pour rester cohérent :
 | liste de courses | `shoppingList` |
 | article ponctuel | `extraItem` |
 | achat | `purchase` |
-| utilisateur, compte | `user` |
-| administrateur | `admin` |
+| utilisateur | `user` |
 
 ## Style de code
 

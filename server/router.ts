@@ -1,12 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { User } from '../shared/types.ts';
-import type { CookieOptions } from './auth.ts';
 import { HttpError } from './http.ts';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
-// Who may call a route: anyone, any logged-in user (the default), or an admin.
-export type RouteAccess = 'public' | 'user' | 'admin';
+// Who may call a route: anyone, or a user logged in to Home Assistant (the default).
+export type RouteAccess = 'public' | 'user';
 
 export type RouteContext = {
   db: DatabaseSync;
@@ -14,18 +13,14 @@ export type RouteContext = {
   // The query string, such as ?before=42.
   query: URLSearchParams;
   body: unknown;
-  // The logged-in user, always set for 'user' and 'admin' routes.
+  // The Home Assistant user, always set for 'user' routes.
   user: User | null;
-  sessionToken: string | null;
-  // How to set the session cookie for this request.
-  cookie: CookieOptions;
 };
 
 export type RouteResult = {
   status: number;
   // Undefined for a 204 response.
   body: unknown;
-  headers?: Record<string, string>;
 };
 
 export type RouteHandler = (context: RouteContext) => RouteResult | Promise<RouteResult>;
@@ -42,8 +37,8 @@ export type RouteMatch =
   | { kind: 'method-not-allowed'; allowed: HttpMethod[] }
   | { kind: 'not-found' };
 
-export function ok(body: unknown, headers?: Record<string, string>): RouteResult {
-  return headers === undefined ? { status: 200, body } : { status: 200, body, headers };
+export function ok(body: unknown): RouteResult {
+  return { status: 200, body };
 }
 
 export function created(body: unknown): RouteResult {
@@ -54,7 +49,7 @@ export function noContent(): RouteResult {
   return { status: 204, body: undefined };
 }
 
-// Returns the logged-in user of a 'user' or 'admin' route.
+// Returns the user of a 'user' route.
 export function currentUser(context: RouteContext): User {
   if (context.user === null) {
     throw new HttpError(401, 'Authentication required');

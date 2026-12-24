@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { nameKey } from '../shared/accounts.ts';
+import { nameKey } from '../shared/products.ts';
 import type { Category, Product, ProductRequest, ShopLink, UpdateProductRequest } from '../shared/types.ts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -58,8 +58,8 @@ export function renameCategory(db: DatabaseSync, id: number, name: string): Cate
 
 const PRODUCT_SELECT = `
   SELECT products.id, products.name, products.category_id, products.unit, products.quantity,
-    products.wanted_quantity, users.name AS updated_by_name, products.updated_at
-  FROM products LEFT JOIN users ON users.id = products.updated_by`;
+    products.wanted_quantity, products.updated_by_name, products.updated_at
+  FROM products`;
 
 function rowToShopLink(row: unknown): ShopLink & { productId: number } {
   if (
@@ -170,11 +170,11 @@ export function findProduct(db: DatabaseSync, id: number): Product | null {
 // The id is never one of a deleted product, which SQLite could otherwise
 // reuse: the new product would inherit the deleted one's history. Call it in a
 // transaction, with the shop links and the crates.
-export function insertProduct(db: DatabaseSync, product: ProductRequest, userId: number, now = new Date()): Product {
+export function insertProduct(db: DatabaseSync, product: ProductRequest, userName: string, now = new Date()): Product {
   const result = db
     .prepare(
       `INSERT INTO products
-         (id, name, category_id, unit, quantity, wanted_quantity, updated_by, updated_at)
+         (id, name, category_id, unit, quantity, wanted_quantity, updated_by_name, updated_at)
        VALUES (
          (SELECT max(coalesce((SELECT max(id) FROM products), 0), coalesce((SELECT max(product_id) FROM product_events), 0)) + 1),
          ?, ?, ?, ?, ?, ?, ?)`,
@@ -185,7 +185,7 @@ export function insertProduct(db: DatabaseSync, product: ProductRequest, userId:
       product.unit,
       product.quantity,
       product.wantedQuantity,
-      userId,
+      userName,
       now.toISOString(),
     );
   const id = Number(result.lastInsertRowid);
@@ -204,13 +204,13 @@ export function updateProduct(
   db: DatabaseSync,
   id: number,
   product: UpdateProductRequest,
-  userId: number,
+  userName: string,
   now = new Date(),
 ): boolean {
   const result = db
     .prepare(
       `UPDATE products SET name = ?, category_id = ?, unit = ?, quantity = coalesce(?, quantity),
-         wanted_quantity = ?, updated_by = ?, updated_at = ?
+         wanted_quantity = ?, updated_by_name = ?, updated_at = ?
        WHERE id = ?`,
     )
     .run(
@@ -219,7 +219,7 @@ export function updateProduct(
       product.unit,
       product.quantity ?? null,
       product.wantedQuantity,
-      userId,
+      userName,
       now.toISOString(),
       id,
     );
@@ -235,10 +235,10 @@ export function updateProduct(
   return true;
 }
 
-export function updateQuantity(db: DatabaseSync, id: number, quantity: number, userId: number, now = new Date()): void {
-  db.prepare('UPDATE products SET quantity = ?, updated_by = ?, updated_at = ? WHERE id = ?').run(
+export function updateQuantity(db: DatabaseSync, id: number, quantity: number, userName: string, now = new Date()): void {
+  db.prepare('UPDATE products SET quantity = ?, updated_by_name = ?, updated_at = ? WHERE id = ?').run(
     quantity,
-    userId,
+    userName,
     now.toISOString(),
     id,
   );

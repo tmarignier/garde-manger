@@ -3,6 +3,7 @@ import { openDatabase } from './database.ts';
 import { createApp } from './server.ts';
 
 const DEFAULT_PORT = 3000;
+const LOOPBACK = '127.0.0.1';
 const DEFAULT_DATABASE_PATH = './data/garde-manger.db';
 
 function readPort(value: string | undefined): number {
@@ -21,9 +22,14 @@ const databasePath = process.env['DATABASE_PATH'] || DEFAULT_DATABASE_PATH;
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 
 const db = openDatabase(databasePath);
-const server = createApp({ db, publicDir });
+// Development without Home Assistant: every request comes from this user, and
+// the server can only be reached from this computer.
+const devUser = process.env['DEV_USER'];
+const server = createApp(
+  devUser ? { db, publicDir, proxyAddress: LOOPBACK, defaultUser: { name: devUser } } : { db, publicDir },
+);
 
-server.listen(port, () => {
+server.listen(port, devUser ? LOOPBACK : undefined, () => {
   console.log(`garde-manger listening on http://localhost:${port}`);
 });
 
