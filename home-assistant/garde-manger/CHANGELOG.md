@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 2.1.4
+
+- Moins d'espace vide sous les onglets Stock, Caisses, Inventaire et Courses.
+
 ## 2.1.3
 
 - Dans Home Assistant sur iPhone, la bande sombre en bas de l'écran disparaît : l'application s'étend jusqu'en bas et garde seulement la place de la barre d'accueil de l'iPhone.
