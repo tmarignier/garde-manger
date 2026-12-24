@@ -9,7 +9,7 @@ import {
 import {
   groupProducts,
   hasShopLink,
-  isBelowMinimum,
+  isBelowWanted,
   isOutOfStock,
   matchesSearch,
   matchesStockFilter,
@@ -220,7 +220,7 @@ export function stockView(): HTMLElement {
     if (query === '') {
       const text =
         current === 'low'
-          ? 'Rien à racheter : tout est au-dessus de son seuil minimum.'
+          ? 'Rien à racheter : il ne manque rien.'
           : current === 'out'
             ? 'Aucun produit en rupture.'
             : current === 'frequent'
@@ -287,7 +287,7 @@ export function stockView(): HTMLElement {
     }
     const item = h(
       'li',
-      { 'data-low': isBelowMinimum(product) ? 'true' : undefined, 'data-out': isOutOfStock(product) ? 'true' : undefined },
+      { 'data-low': isBelowWanted(product) ? 'true' : undefined, 'data-out': isOutOfStock(product) ? 'true' : undefined },
       h(
         'div',
         { class: 'product-row' },
@@ -298,7 +298,7 @@ export function stockView(): HTMLElement {
           `${formatQuantity(product.quantity)}${unit}`,
           isOutOfStock(product)
             ? h('span', { class: 'badge out' }, 'en rupture')
-            : isBelowMinimum(product)
+            : isBelowWanted(product)
               ? h('span', { class: 'badge low' }, 'à racheter')
               : null,
         ),

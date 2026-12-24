@@ -4,7 +4,6 @@ import {
   CATEGORY_NAME_MAX_LENGTH,
   PRODUCT_NAME_MAX_LENGTH,
   UNIT_MAX_LENGTH,
-  isValidTarget,
   parseQuantity,
 } from '../../shared/products.ts';
 import type { Category, Crate, Product, ProductRequest } from '../../shared/types.ts';
@@ -31,14 +30,14 @@ export type ProductFormOptions = {
   addLink?: boolean;
 };
 
-function quantityInput(name: string, value: number | null, required: boolean): HTMLInputElement {
+function quantityInput(name: string, value: number): HTMLInputElement {
   return h('input', {
     type: 'text',
     name,
     inputmode: 'decimal',
     autocomplete: 'off',
-    required,
-    value: value === null ? '' : formatQuantity(value),
+    required: true,
+    value: formatQuantity(value),
   });
 }
 
@@ -86,9 +85,8 @@ export function productForm(product: Product | null, options: ProductFormOptions
     list: unitListId,
     value: product?.unit ?? '',
   });
-  const quantity = quantityInput('quantity', product?.quantity ?? 0, true);
-  const minQuantity = quantityInput('min-quantity', product?.minQuantity ?? 1, true);
-  const targetQuantity = quantityInput('target-quantity', product?.targetQuantity ?? null, false);
+  const quantity = quantityInput('quantity', product?.quantity ?? 0);
+  const wantedQuantity = quantityInput('wanted-quantity', product?.wantedQuantity ?? 1);
   const shopLinks = shopLinksEditor(product?.shopLinks ?? [], options.addLink === true);
   const crateBoxes = options.crates.map((crate) => ({
     crate,
@@ -117,10 +115,8 @@ export function productForm(product: Product | null, options: ProductFormOptions
     field('Unité', unit),
     h('datalist', { id: unitListId }, ...UNIT_SUGGESTIONS.map((suggestion) => h('option', { value: suggestion }))),
     h('p', { class: 'hint' }, 'Par exemple : paquets, boîtes, kg. Laisser vide pour compter à l’unité.'),
-    h('div', { class: 'quantities' }, field('Quantité', quantity), field('Seuil minimum', minQuantity)),
-    h('p', { class: 'hint' }, 'Sous le seuil minimum, le produit passe dans la liste de courses.'),
-    field('Quantité cible (facultatif)', targetQuantity),
-    h('p', { class: 'hint' }, 'La quantité à avoir après les courses. Sans cible, on remonte jusqu’au seuil.'),
+    h('div', { class: 'quantities' }, field('En stock', quantity), field('Quantité voulue', wantedQuantity)),
+    h('p', { class: 'hint' }, 'Dès qu’il en manque, la différence passe dans la liste de courses. Mettez 0 pour ne jamais en racheter.'),
     shopLinks.element,
     h('div', { class: 'actions' }, h('button', { type: 'submit' }, 'Enregistrer'), cancel, remove),
     formMessage.element,
@@ -143,22 +139,10 @@ export function productForm(product: Product | null, options: ProductFormOptions
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const values = {
-      quantity: parseQuantity(quantity.value),
-      minQuantity: parseQuantity(minQuantity.value),
-      targetQuantity: targetQuantity.value.trim() === '' ? null : parseQuantity(targetQuantity.value),
-    };
-    if (
-      values.quantity === null ||
-      values.minQuantity === null ||
-      (targetQuantity.value.trim() !== '' && values.targetQuantity === null)
-    ) {
+    const quantityValue = parseQuantity(quantity.value);
+    const wantedValue = parseQuantity(wantedQuantity.value);
+    if (quantityValue === null || wantedValue === null) {
       formMessage.show('Les quantités doivent être des nombres positifs, par exemple 2 ou 1,5.');
-      return;
-    }
-    const { quantity: quantityValue, minQuantity: minQuantityValue, targetQuantity: targetValue } = values;
-    if (!isValidTarget(minQuantityValue, targetValue)) {
-      formMessage.show('La quantité cible ne peut pas être inférieure au seuil minimum.');
       return;
     }
     const shopLinksValue = shopLinks.read();
@@ -178,8 +162,7 @@ export function productForm(product: Product | null, options: ProductFormOptions
           categoryId: await chosenCategoryId(category.value, newCategory.value, options),
           unit: unit.value,
           quantity: quantityValue,
-          minQuantity: minQuantityValue,
-          targetQuantity: targetValue,
+          wantedQuantity: wantedValue,
           shopLinks: shopLinksValue,
           ...(cratesChanged
             ? { crateIds: crateBoxes.filter(({ input }) => input.checked).map(({ crate }) => crate.id) }

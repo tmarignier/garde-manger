@@ -10,6 +10,7 @@ const FIELD_LABELS: Record<ProductField, string> = {
   name: 'nom',
   categoryName: 'catégorie',
   unit: 'unité',
+  wantedQuantity: 'quantité voulue',
   minQuantity: 'seuil',
   targetQuantity: 'cible',
 };
@@ -49,6 +50,8 @@ export function describeEvent(group: ProductEventGroup): { label: string; detail
         label: group.count > 1 ? `${formatDelta(group)} (${group.count} fois)` : formatDelta(group),
         detail: quantityChange(group),
       };
+    case 'counted':
+      return { label: 'Compté', detail: quantityChange(group) };
     case 'purchased':
       return { label: `Courses ${formatDelta(group)}`, detail: quantityChange(group) };
     case 'edited':

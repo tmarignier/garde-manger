@@ -99,7 +99,6 @@ Une gestion d'utilisateurs basique : chaque membre de la famille a son propre co
 - Les modifications de quantité sont envoyées comme des **variations** (« +1 », « −1 ») plutôt que comme une valeur absolue. Si deux personnes retirent un paquet en même temps, les deux retraits sont bien comptés.
 - La quantité en stock n'est jamais négative. Le bouton `−` est désactivé à 0, et si deux personnes retirent le dernier paquet en même temps, le serveur s'arrête à 0 au lieu de refuser la variation.
 - Modifier la fiche d'un produit sans toucher à sa quantité n'envoie pas la quantité : un `+` ou un `−` fait entre-temps sur un autre appareil n'est pas écrasé.
-- La quantité cible, quand elle existe, n'est jamais inférieure au seuil minimum : sinon le produit resterait dans la liste de courses juste après l'achat.
 - Les quantités acceptent les décimales (par exemple 1,5 kg), arrondies à trois chiffres après la virgule.
 - L'interface recharge les données quand on revient sur l'application et après chaque modification. Pas de temps réel dans la première version.
 
@@ -119,7 +118,8 @@ categories                catégories de produits
 
 products                  produits suivis en stock
   id, name, category_id, unit,
-  quantity, min_quantity (seuil minimum), target_quantity (optionnelle),
+  quantity, wanted_quantity (quantité voulue après les courses),
+  min_quantity et target_quantity (seuil et cible d'avant la version 2.0.0, gardés mais plus utilisés),
   updated_by (user_id), updated_at
 
 extra_items               articles ponctuels ajoutés à la main à la liste de courses
@@ -134,17 +134,30 @@ crates                    caisses où les produits sont rangés à la maison
 product_crates            caisses de chaque produit, plusieurs possibles
   product_id, crate_id (la ligne disparaît avec le produit ou la caisse)
 
+inventories               inventaires, un seul ouvert à la fois
+  id, started_at, applied_at (dernière mise à jour du stock), closed_at,
+  pending (des comptes ont changé depuis)
+
+inventory_counts          ce qu'il reste d'un produit dans une caisse
+  inventory_id, product_id, crate_id (vide : sans caisse), quantity
+
+inventory_done_crates     caisses marquées comme faites
+  inventory_id, crate_id (vide : sans caisse)
+
+inventory_batches         envois déjà comptés, pour ne pas les compter deux fois
+  id (choisi par l'appareil), inventory_id
+
 shopping_checks           produits cochés dans la liste de courses, jusqu'à la validation
   product_id (supprimé avec le produit), quantity (quantité achetée)
 
 product_events            historique des modifications des produits
   id, product_id (sans clé étrangère), product_name, user_id, user_name,
-  kind ('created', 'adjusted', 'purchased', 'edited', 'deleted'),
+  kind ('created', 'adjusted', 'counted', 'purchased', 'edited', 'deleted'),
   quantity_before, quantity_after (vides si la quantité n'a pas changé),
   changes (JSON : champs de la fiche changés, avant et après), created_at
 ```
 
-La liste de courses n'est **pas stockée** : elle est calculée à partir des produits dont `quantity < min_quantity` et des produits cochés, à laquelle s'ajoutent les articles ponctuels. Quantité à acheter = `target_quantity − quantity` si une cible existe, sinon `min_quantity − quantity`. Le calcul est dans `server/shopping-list.ts`, sans HTTP ni SQLite.
+La liste de courses n'est **pas stockée** : elle est calculée à partir des produits dont `quantity < wanted_quantity` et des produits cochés, à laquelle s'ajoutent les articles ponctuels. Quantité à acheter = `wanted_quantity − quantity`. Le calcul est dans `server/shopping-list.ts`, sans HTTP ni SQLite.
 
 **Commande en ligne.** Chaque lien de commande d'un produit (table `shop_links`, jusqu'à 10 par produit) ouvre sa fiche sur le site marchand ; l'ajout au panier reste fait par la personne. L'application n'automatise pas le site marchand : La Fourche, par exemple, n'a pas d'API publique, et remplir le panier à sa place demanderait de stocker le mot de passe du compte, d'imiter le site (ce que les conditions d'utilisation des sites marchands interdisent en général) et casserait à chaque changement du site. Seuls les liens `http` et `https` sont acceptés (`parseShopUrl` dans `shared/products.ts`) : un lien `javascript:` exécuterait du code en le touchant.
 
@@ -155,10 +168,23 @@ La liste de courses n'est **pas stockée** : elle est calculée à partir des pr
 - L'écran d'une caisse envoie les produits ajoutés et retirés, pas la liste complète : deux personnes qui rangent la même caisse en même temps ne s'effacent pas. De même, la fiche d'un produit n'envoie ses caisses que si elles ont été changées.
 - Ranger un produit n'est pas enregistré dans son historique : ni sa quantité ni sa fiche ne changent.
 
+### Inventaire
+
+Avant les courses, la famille compte ce qu'il reste, caisse par caisse.
+
+- Un inventaire part de 0 pour tous les produits. Chaque toucher ajoute 1, un appui long remet la case à 0.
+- Un inventaire est un **brouillon** : le stock et la liste de courses ne changent qu'au moment de voir la liste. Le total de chaque produit, toutes caisses confondues, devient alors sa quantité en stock, en une seule transaction. Un produit que personne n'a compté vaut 0 ; l'écran Courses nomme les caisses pas encore faites.
+- On peut revenir corriger et refaire la liste tant qu'aucun achat de produit n'est validé. La première validation clôt l'inventaire : l'appliquer à nouveau effacerait l'achat.
+- On ne commence pas d'inventaire tant que des produits sont cochés dans la liste de courses : leur achat pourrait être compté deux fois.
+- **À plusieurs** : les touchers sont envoyés comme des ajouts et s'additionnent. L'écran relit les comptes toutes les 10 secondes. Chaque envoi porte le numéro de l'inventaire : un toucher tardif ne compte pas dans le suivant (409).
+- **Réseau** : les touchers rapides partent groupés. Un envoi garde le même identifiant jusqu'à la réponse du serveur, qui ne le compte qu'une fois même s'il le reçoit deux fois. Sans réseau, les touchers restent en mémoire et sont renvoyés ; ils sont perdus si l'application est fermée avant.
+- Seules comptent les caisses où le produit est rangé au moment du calcul. Supprimer une caisse supprime ses comptes.
+- Les règles sont dans `shared/inventory.ts`, sans HTTP ni SQLite.
+
 ### Courses
 
 - Les articles cochés et les quantités réellement achetées sont **enregistrés sur le serveur** dès qu'on les touche, et partagés par toute la famille jusqu'à la validation. On peut donc cocher en passant la commande d'un drive, puis valider à la livraison, depuis un autre téléphone ou un autre jour. L'écran recharge la liste quand il redevient visible, ce qui montre les coches faites ailleurs.
-- Un produit coché reste dans la liste jusqu'à la validation, même s'il repasse au-dessus de son seuil entre-temps (quelqu'un en a trouvé à la maison) : il a été commandé ou mis dans le panier, son achat doit être enregistré. Décoché, il quitte la liste s'il n'est plus sous son seuil.
+- Un produit coché reste dans la liste jusqu'à la validation, même s'il n'en manque plus entre-temps (quelqu'un en a trouvé à la maison) : il a été commandé ou mis dans le panier, son achat doit être enregistré. Décoché, il quitte la liste s'il n'en manque plus.
 - Valider envoie en une fois les quantités achetées et les articles ponctuels cochés. Les quantités s'ajoutent au stock du moment, comme un `+` : un changement fait à la maison pendant les courses est conservé. Les coches des produits validés et les articles ponctuels validés sont retirés. Tout est enregistré dans une seule transaction.
 - Un produit ou un article ponctuel supprimé entre-temps est ignoré à la validation ; la coche d'un produit supprimé disparaît avec lui.
 - Jusqu'à la version 1.5.1, les coches restaient sur l'appareil (`localStorage`). À la première ouverture de l'écran Courses avec une version plus récente, celles qui y restent sont envoyées au serveur, puis effacées de l'appareil.
@@ -166,7 +192,7 @@ La liste de courses n'est **pas stockée** : elle est calculée à partir des pr
 
 ### Historique des produits
 
-- Chaque modification réelle d'un produit enregistre un événement : création, `+` ou `−`, achat validé, fiche modifiée, suppression. Il garde l'auteur, l'heure, la quantité avant et après, et les champs de la fiche changés. Rien n'est enregistré si rien ne change (un `−` à 0, une fiche enregistrée sans modification).
+- Chaque modification réelle d'un produit enregistre un événement : création, `+` ou `−`, inventaire, achat validé, fiche modifiée, suppression. Il garde l'auteur, l'heure, la quantité avant et après, et les champs de la fiche changés. Rien n'est enregistré si rien ne change (un `−` à 0, une fiche enregistrée sans modification).
 - L'événement est écrit dans la même transaction que la modification : l'un n'existe pas sans l'autre.
 - Les noms (produit, auteur, catégorie) sont copiés au moment de l'événement : supprimer un compte ou renommer une catégorie ne réécrit pas le passé.
 - L'historique d'un produit supprimé est gardé. Un identifiant de produit n'est donc jamais réutilisé : un nouveau produit prend un identifiant plus grand que tous ceux des produits et de l'historique.
@@ -212,6 +238,11 @@ Les tables sont déclarées `STRICT` (SQLite vérifie le type de chaque valeur) 
 | `PUT` | `/api/crates/order` | Changer l'ordre des caisses (`{ "crateIds": [2, 1, 3] }`) ; une caisse absente de la liste passe à la fin |
 | `PUT` / `DELETE` | `/api/crates/:id` | Renommer une caisse (409 si une autre porte déjà ce nom) ou la supprimer |
 | `PUT` | `/api/crates/:id/products` | Ranger des produits dans la caisse ou les en retirer (`{ "add": [1, 4], "remove": [2] }`) |
+| `GET` | `/api/inventory` | Inventaire ouvert, ou `null`, et nombre de produits cochés dans la liste de courses |
+| `POST` | `/api/inventory` | Commencer un inventaire (`{ "replaces": null }`, ou le numéro de l'inventaire ouvert à remplacer) ; 409 si un autre est ouvert ou si des produits sont cochés |
+| `POST` | `/api/inventory/counts` | Envoyer des touchers (`{ "inventoryId": 4, "batchId": "…", "changes": [{ "productId": 1, "crateId": 2, "reset": false, "taps": 3 }] }`) |
+| `POST` | `/api/inventory/done-crates` | Marquer une caisse comme faite (`{ "inventoryId": 4, "crateId": 2 }`, `null` pour « Sans caisse ») |
+| `POST` | `/api/inventory/apply` | Remplacer le stock par les totaux comptés (`{ "inventoryId": 4 }`) |
 
 Toutes les routes exigent une session valide, sauf celles marquées « sans connexion » : sinon le serveur répond 401. Les routes des comptes (`/api/users`) sont réservées aux administrateurs (403 pour les autres). Chaque route déclare son niveau d'accès (`access` dans `server/router.ts` : `public`, `user` par défaut, ou `admin`), et le serveur le vérifie avant d'appeler la route.
 
@@ -236,6 +267,8 @@ server/                 exécuté directement par Node.js
   product-routes.ts     routes de l'API pour les produits et catégories
   crates.ts             lecture et écriture des caisses et de leurs produits en base
   crate-routes.ts       routes de l'API pour les caisses
+  inventory.ts          lecture et écriture des inventaires en base, application au stock
+  inventory-routes.ts   routes de l'API pour l'inventaire
   product-history.ts    lecture et écriture de l'historique des produits en base
   extra-items.ts        lecture et écriture des articles ponctuels en base
   shopping-checks.ts    lecture et écriture des produits cochés en base
@@ -243,14 +276,16 @@ server/                 exécuté directement par Node.js
 client/                 compilé par tsc vers public/js/client/
   app.ts                point d'entrée de l'interface
   api.ts                appels à l'API
+  inventory-sync.ts     envoi et relecture des comptes de l'inventaire, reprise après une coupure
   dom.ts                petites fonctions pour construire l'interface
   format.ts             formats français des quantités, heures et jours
-  views/                écrans (installation, connexion, compte, comptes, stock, historique d'un produit, caisses, courses)
+  views/                écrans (installation, connexion, compte, comptes, stock, historique d'un produit, caisses, inventaire, courses)
                         et parties d'écran (formulaire de produit, liens de commande, catégories, filtres)
 shared/
   types.ts              types partagés entre serveur et interface
   accounts.ts           règles des comptes (longueur du nom et du mot de passe), communes aux deux
   products.ts           règles du stock (validation, variations de quantité, regroupement, recherche)
+  inventory.ts          règles de l'inventaire (caisses à compter, totaux, touchers groupés)
   product-history.ts    règles de l'historique (ce qui est enregistré, regroupement des + et −, validation)
 public/                 servi tel quel par le serveur
   index.html

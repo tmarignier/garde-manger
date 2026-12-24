@@ -55,8 +55,8 @@ Vocabulaire du domaine, à utiliser partout pour rester cohérent :
 | catégorie | `category` |
 | caisse (où des produits sont rangés) | `crate` |
 | quantité | `quantity` |
-| seuil minimum | `minQuantity` |
-| quantité cible | `targetQuantity` |
+| quantité voulue | `wantedQuantity` |
+| inventaire | `inventory` |
 | unité | `unit` |
 | variation de quantité | `adjustment` (`delta`) |
 | liste de courses | `shoppingList` |

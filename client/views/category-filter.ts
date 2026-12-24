@@ -1,4 +1,4 @@
-import { compareNames, hasShopLink, isBelowMinimum, isOutOfStock, type StockFilter } from '../../shared/products.ts';
+import { compareNames, hasShopLink, isBelowWanted, isOutOfStock, type StockFilter } from '../../shared/products.ts';
 import type { Category, Product } from '../../shared/types.ts';
 import { h } from '../dom.ts';
 
@@ -75,7 +75,7 @@ export function categoryFilter(
       if (frequent > 0 || selected === FREQUENT) {
         chips.push({ key: FREQUENT, label: 'Fréquents', count: frequent });
       }
-      const low = products.filter(isBelowMinimum).length;
+      const low = products.filter(isBelowWanted).length;
       const out = products.filter(isOutOfStock).length;
       if (low > 0 || selected === LOW) {
         chips.push({ key: LOW, label: 'À racheter', count: low });
