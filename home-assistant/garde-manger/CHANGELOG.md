@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.1.0
+
+- Commande guidée : depuis « Courses », « Commander sur La Fourche » présente les produits un par un, avec la quantité et le lien vers la fiche. « Ajouté au panier, suivant » coche le produit et passe au suivant. Vous validez le panier et payez vous-même.
+- Un produit indisponible reste sur la liste, avec une mention. Un produit sans lien passe en dernier, avec un champ pour coller l'adresse de sa fiche.
+- La liste de courses rappelle ce qu'il reste de chaque produit (« reste 2 sur 5 »).
+
 ## 2.0.0
 
 **Faites une sauvegarde de Home Assistant avant cette mise à jour** : la base de données change, et la restaurer est le seul moyen de revenir à une version précédente.

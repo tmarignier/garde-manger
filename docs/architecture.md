@@ -159,7 +159,9 @@ product_events            historique des modifications des produits
 
 La liste de courses n'est **pas stockée** : elle est calculée à partir des produits dont `quantity < wanted_quantity` et des produits cochés, à laquelle s'ajoutent les articles ponctuels. Quantité à acheter = `wanted_quantity − quantity`. Le calcul est dans `server/shopping-list.ts`, sans HTTP ni SQLite.
 
-**Commande en ligne.** Chaque lien de commande d'un produit (table `shop_links`, jusqu'à 10 par produit) ouvre sa fiche sur le site marchand ; l'ajout au panier reste fait par la personne. L'application n'automatise pas le site marchand : La Fourche, par exemple, n'a pas d'API publique, et remplir le panier à sa place demanderait de stocker le mot de passe du compte, d'imiter le site (ce que les conditions d'utilisation des sites marchands interdisent en général) et casserait à chaque changement du site. Seuls les liens `http` et `https` sont acceptés (`parseShopUrl` dans `shared/products.ts`) : un lien `javascript:` exécuterait du code en le touchant.
+**Commande en ligne guidée.** L'écran `#/shopping-list/order` montre un produit à la fois, avec sa quantité et ses liens. « Ajouté » le coche dans la liste (la même coche que dans l'écran Courses, donc partagée et gardée par le serveur) et passe au suivant. L'ordre est celui de la liste, les produits sans lien en dernier (`shared/online-order.ts`). La position et les produits indisponibles sont gardés sur l'appareil (`localStorage`) : le téléphone peut recharger l'application pendant que le site marchand est ouvert. Le nom et l'adresse du panier de La Fourche sont dans `KNOWN_SHOPS` ; pour un autre site, l'écran affiche son nom de domaine et pas de lien vers le panier.
+
+**Liens de commande.** Chaque lien de commande d'un produit (table `shop_links`, jusqu'à 10 par produit) ouvre sa fiche sur le site marchand ; l'ajout au panier reste fait par la personne. L'application n'automatise pas le site marchand : La Fourche, par exemple, n'a pas d'API publique, et remplir le panier à sa place demanderait de stocker le mot de passe du compte, d'imiter le site (ce que les conditions d'utilisation des sites marchands interdisent en général) et casserait à chaque changement du site. Seuls les liens `http` et `https` sont acceptés (`parseShopUrl` dans `shared/products.ts`) : un lien `javascript:` exécuterait du code en le touchant.
 
 ### Caisses
 
@@ -277,15 +279,17 @@ client/                 compilé par tsc vers public/js/client/
   app.ts                point d'entrée de l'interface
   api.ts                appels à l'API
   inventory-sync.ts     envoi et relecture des comptes de l'inventaire, reprise après une coupure
+  order-progress.ts     avancement de la commande guidée, gardé sur l'appareil
   dom.ts                petites fonctions pour construire l'interface
   format.ts             formats français des quantités, heures et jours
-  views/                écrans (installation, connexion, compte, comptes, stock, historique d'un produit, caisses, inventaire, courses)
+  views/                écrans (installation, connexion, compte, comptes, stock, historique d'un produit, caisses, inventaire, courses, commande guidée)
                         et parties d'écran (formulaire de produit, liens de commande, catégories, filtres)
 shared/
   types.ts              types partagés entre serveur et interface
   accounts.ts           règles des comptes (longueur du nom et du mot de passe), communes aux deux
   products.ts           règles du stock (validation, variations de quantité, regroupement, recherche)
   inventory.ts          règles de l'inventaire (caisses à compter, totaux, touchers groupés)
+  online-order.ts       règles de la commande guidée (ordre des produits, sites connus)
   product-history.ts    règles de l'historique (ce qui est enregistré, regroupement des + et −, validation)
 public/                 servi tel quel par le serveur
   index.html
