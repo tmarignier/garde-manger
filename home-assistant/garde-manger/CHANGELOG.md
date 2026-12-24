@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 2.1.1
+
+- Dans Home Assistant, le grand titre « Garde-manger » disparaît : la barre de Home Assistant affiche déjà le nom, et les onglets remontent en haut de l'écran.
+
 ## 2.1.0
 
 - Commande guidée : depuis « Courses », « Commander sur La Fourche » présente les produits un par un, avec la quantité et le lien vers la fiche. « Ajouté au panier, suivant » coche le produit et passe au suivant. Vous validez le panier et payez vous-même.

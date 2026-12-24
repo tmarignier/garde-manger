@@ -48,6 +48,10 @@ main {
   padding: max(1rem, env(safe-area-inset-top)) 1rem 1rem;
 }
 
+html[data-embedded] main > h1 {
+  display: none;
+}
+
 .message {
   color: var(--muted);
 }
