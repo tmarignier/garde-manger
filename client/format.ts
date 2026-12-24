@@ -4,6 +4,10 @@ export function formatQuantity(value: number): string {
   return value.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 }
 
+export function withUnit(quantity: number, unit: string): string {
+  return unit === '' ? formatQuantity(quantity) : `${formatQuantity(quantity)} ${unit}`;
+}
+
 export function formatTime(date: Date): string {
   return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }

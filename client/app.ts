@@ -5,6 +5,7 @@ import { accountView } from './views/account.ts';
 import { CRATES_HASH, cratesView } from './views/crates.ts';
 import { inventoryView } from './views/inventory.ts';
 import { loginView } from './views/login.ts';
+import { ORDER_HASH, onlineOrderView } from './views/online-order.ts';
 import { setupView } from './views/setup.ts';
 import { shoppingView } from './views/shopping.ts';
 import { stockView } from './views/stock.ts';
@@ -27,7 +28,7 @@ const mainPages: readonly Page[] = ['stock', 'crates', 'inventory', 'shopping'];
 const accountPages: readonly Page[] = ['account', 'users'];
 
 function currentPage(user: User): Page {
-  if (location.hash === pages.shopping.hash) {
+  if (location.hash === pages.shopping.hash || location.hash === ORDER_HASH) {
     return 'shopping';
   }
   if (location.hash === pages.crates.hash || location.hash.startsWith(`${pages.crates.hash}/`)) {
@@ -54,7 +55,7 @@ function pageView(page: Page, user: User): HTMLElement {
     case 'inventory':
       return inventoryView();
     case 'shopping':
-      return shoppingView();
+      return location.hash === ORDER_HASH ? onlineOrderView() : shoppingView();
     case 'account':
       return accountView(user);
     case 'users':

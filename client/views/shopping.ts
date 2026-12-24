@@ -12,9 +12,11 @@ import {
   uncheckProduct,
   validatePurchases,
 } from '../api.ts';
+import { orderQueue, orderShop } from '../../shared/online-order.ts';
 import {
   PRODUCT_NAME_MAX_LENGTH,
   groupProducts,
+  hasShopLink,
   matchesStockFilter,
   parseQuantity,
   shopLinkText,
@@ -24,14 +26,17 @@ import type {
   Crate,
   ExtraItem,
   Inventory,
+  Product,
   Purchase,
   ShopLink,
   ShoppingListItem,
   ShoppingListResponse,
 } from '../../shared/types.ts';
 import { h, messageLine, whileSubmitting } from '../dom.ts';
-import { formatQuantity } from '../format.ts';
+import { formatQuantity, withUnit } from '../format.ts';
+import { loadOrder, startOrder } from '../order-progress.ts';
 import { categoryFilter } from './category-filter.ts';
+import { ORDER_HASH } from './online-order.ts';
 
 // What is checked during the shopping trip or the drive order: the bought
 // quantity of each checked product, and the checked extra items. The server
@@ -78,10 +83,6 @@ function takeDeviceChecks(): Checks | null {
   }
 }
 
-function withUnit(quantity: number, unit: string): string {
-  return unit === '' ? formatQuantity(quantity) : `${formatQuantity(quantity)} ${unit}`;
-}
-
 // What the list says about the open inventory, with a link to go back to it.
 function inventoryMessage(inventory: Inventory, crates: readonly Crate[]): HTMLElement {
   const link = (text: string): HTMLAnchorElement => h('a', { href: '#/inventory' }, text);
@@ -126,6 +127,8 @@ export function shoppingView(): HTMLElement {
   const message = messageLine();
   const products = h('div', { class: 'shopping' });
   const extraList = h('ul', { class: 'shopping-items' });
+  const orderButton = h('button', { type: 'button' });
+  orderButton.hidden = true;
   const validateButton = h('button', { type: 'button', class: 'validate' }, 'Valider les achats');
 
   function save(write: () => Promise<void>): void {
@@ -267,6 +270,20 @@ export function shoppingView(): HTMLElement {
     const checked = checks.products.size + checks.extraItemIds.size;
     validateButton.disabled = checked === 0;
     validateButton.textContent = checked === 0 ? 'Valider les achats' : `Valider les achats (${checked})`;
+    // The guided order is offered once a product of the list has a link. The
+    // purchases are then validated when the order is delivered.
+    const items = list?.items ?? [];
+    const toOrder = items.filter((item) => !checks.products.has(item.product.id)).length;
+    const shop = orderShop(items);
+    orderButton.hidden = toOrder === 0 || !items.some((item) => hasShopLink(item.product));
+    orderButton.textContent = `${
+      checks.products.size > 0 ? 'Continuer la commande' : shop === null ? 'Commander en ligne' : `Commander sur ${shop.name}`
+    } (${toOrder})`;
+    validateButton.classList.toggle('secondary', !orderButton.hidden);
+    validateButton.hidden = !orderButton.hidden && checked === 0;
+    if (!orderButton.hidden) {
+      validateButton.textContent = `À la livraison : valider les achats (${checked})`;
+    }
   }
 
   function productItem(item: ShoppingListItem): HTMLLIElement {
@@ -279,7 +296,7 @@ export function shoppingView(): HTMLElement {
         'label',
         { class: 'check-row' },
         checkbox,
-        h('span', { class: 'item-name' }, product.name),
+        h('span', { class: 'item-text' }, h('span', { class: 'item-name' }, product.name), itemNote(product)),
         // Nothing left to buy when someone found some at home after it was checked.
         h('span', { class: 'item-quantity' }, quantityToBuy > 0 ? withUnit(quantityToBuy, product.unit) : ''),
       ),
@@ -294,6 +311,15 @@ export function shoppingView(): HTMLElement {
       updateValidateButton();
     });
     return li;
+  }
+
+  // What is left at home, or that the shop did not have the product.
+  function itemNote(product: Product): HTMLSpanElement {
+    if (!checks.products.has(product.id) && loadOrder().unavailable.includes(product.id)) {
+      return h('span', { class: 'item-note unavailable' }, 'indisponible à la dernière commande');
+    }
+    const left = `reste ${formatQuantity(product.quantity)} sur ${formatQuantity(product.wantedQuantity)}`;
+    return h('span', { class: 'item-note' }, left);
   }
 
   // Opens the product's page on the online shop in a new tab, to add it to the
@@ -414,6 +440,20 @@ export function shoppingView(): HTMLElement {
     extraName.focus();
   });
 
+  orderButton.addEventListener('click', () => {
+    orderButton.disabled = true;
+    void (async () => {
+      // The order screen reads the checks from the server.
+      await saving;
+      const items = (list?.items ?? []).map((item) => ({
+        ...item,
+        boughtQuantity: checks.products.get(item.product.id) ?? null,
+      }));
+      startOrder(orderQueue(items, categories));
+      location.hash = ORDER_HASH;
+    })();
+  });
+
   validateButton.addEventListener('click', () => {
     const purchases: Purchase[] = [...checks.products].map(([productId, quantity]) => ({ productId, quantity }));
     const extraItemIds = [...checks.extraItemIds];
@@ -446,7 +486,7 @@ export function shoppingView(): HTMLElement {
     message.element,
     products,
     h('section', { class: 'category' }, h('h3', {}, 'Autres articles'), extraList, extraForm),
-    h('div', { class: 'purchase-bar' }, validateButton),
+    h('div', { class: 'purchase-bar' }, orderButton, validateButton),
   );
   // The list depends on the stock, which other family members change.
   function onVisible(): void {
