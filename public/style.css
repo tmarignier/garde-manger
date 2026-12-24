@@ -48,6 +48,12 @@ main {
   padding: max(1rem, env(safe-area-inset-top)) 1rem 1rem;
 }
 
+/* Inside Home Assistant's frame the page sits under Home Assistant's bar, yet
+   iOS still reports the screen's safe area to it: the notch is not ours to avoid. */
+html[data-embedded] main {
+  padding-top: 0.5rem;
+}
+
 html[data-embedded] main > h1 {
   display: none;
 }

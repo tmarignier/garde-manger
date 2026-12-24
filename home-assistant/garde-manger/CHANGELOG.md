@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 2.1.2
+
+- Dans Home Assistant sur iPhone, la marge vide au-dessus des onglets disparaît aussi.
+
 ## 2.1.1
 
 - Dans Home Assistant, le grand titre « Garde-manger » disparaît : la barre de Home Assistant affiche déjà le nom, et les onglets remontent en haut de l'écran.
