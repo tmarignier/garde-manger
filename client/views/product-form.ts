@@ -1,9 +1,9 @@
 import { createCategory, createProduct, deleteProduct, errorMessage, updateProduct } from '../api.ts';
-import { nameKey } from '../../shared/accounts.ts';
 import {
   CATEGORY_NAME_MAX_LENGTH,
   PRODUCT_NAME_MAX_LENGTH,
   UNIT_MAX_LENGTH,
+  nameKey,
   parseQuantity,
 } from '../../shared/products.ts';
 import type { Category, Crate, Product, ProductRequest } from '../../shared/types.ts';

@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 3.0.0
+
+**Faites une sauvegarde de Home Assistant avant cette mise à jour** : la base de données change, et la restaurer est le seul moyen de revenir à une version précédente.
+
+- Plus de compte ni de mot de passe propres à Garde-manger : Home Assistant indique qui utilise l'application. Le stock, les caisses et l'historique sont conservés, avec les noms des anciens comptes.
+- L'application s'ouvre uniquement depuis Home Assistant. L'adresse directe (port 3000) et l'icône ajoutée à l'écran d'accueil ne fonctionnent plus : sur téléphone, utilisez l'application Home Assistant.
+- Chaque membre de la famille a besoin d'un compte Home Assistant. « Garde-manger » apparaît dans le menu de tous, pas seulement des administrateurs.
+
 ## 2.1.4
 
 - Moins d'espace vide sous les onglets Stock, Caisses, Inventaire et Courses.

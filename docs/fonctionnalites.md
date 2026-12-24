@@ -2,13 +2,11 @@
 
 ## Première version
 
-### 0. Comptes de la famille
+### 0. Accès de la famille
 
-- Chaque membre de la famille a son compte (nom et mot de passe).
-- Le premier compte créé est administrateur et crée les comptes des autres membres.
-- Chacun peut changer son mot de passe ; l'administrateur peut le réinitialiser.
+- Chaque membre de la famille utilise l'application avec son compte Home Assistant, sans autre compte ni mot de passe.
 - Tous les membres partagent le même stock et voient les modifications des autres, avec le nom de la dernière personne qui a modifié chaque produit.
-- Utilisable sur iPhone (avec ajout possible à l'écran d'accueil) et sur ordinateur.
+- Utilisable sur iPhone et sur ordinateur, depuis Home Assistant.
 
 ### 1. Gérer la liste des produits en stock
 

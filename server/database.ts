@@ -194,6 +194,19 @@ export const migrations: readonly string[] = [
   CREATE INDEX product_events_product_id ON product_events (product_id, id);
   CREATE INDEX product_events_user_id ON product_events (user_id);
   `,
+  // Home Assistant now says who is using the app: accounts and sessions go away.
+  // The names of the people who changed the products are kept.
+  `
+  ALTER TABLE products ADD COLUMN updated_by_name TEXT;
+  UPDATE products SET updated_by_name = (SELECT name FROM users WHERE users.id = products.updated_by);
+  ALTER TABLE products DROP COLUMN updated_by;
+
+  DROP INDEX product_events_user_id;
+  ALTER TABLE product_events DROP COLUMN user_id;
+
+  DROP TABLE sessions;
+  DROP TABLE users;
+  `,
 ];
 
 export function getSchemaVersion(db: DatabaseSync): number {

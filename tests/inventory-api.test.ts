@@ -4,7 +4,6 @@ import type { Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { openDatabase } from '../server/database.ts';
-import { createApp } from '../server/server.ts';
 import { countIn } from '../shared/inventory.ts';
 import type {
   Crate,
@@ -14,7 +13,7 @@ import type {
   ProductHistoryResponse,
   ShoppingListResponse,
 } from '../shared/types.ts';
-import { Device } from './helpers.ts';
+import { Device, createTestApp } from './helpers.ts';
 
 describe('inventory API', () => {
   let db: DatabaseSync;
@@ -25,10 +24,9 @@ describe('inventory API', () => {
 
   beforeEach(async () => {
     db = openDatabase(':memory:');
-    server = createApp({ db, publicDir: '/nonexistent' });
+    server = createTestApp(db);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    device = new Device(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
-    await post('/api/setup', { name: 'Léa', password: 'lea-password' }, 200);
+    device = new Device(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, 'Léa');
     crates = [await createCrate('Caisse 1'), await createCrate('Caisse 2')];
   });
 
@@ -83,7 +81,7 @@ describe('inventory API', () => {
   }
 
   it('requires a session', async () => {
-    const anonymous = new Device(device.baseUrl);
+    const anonymous = new Device(device.baseUrl, null);
     assert.equal((await anonymous.request('GET', '/api/inventory')).status, 401);
     assert.equal((await anonymous.request('POST', '/api/inventory', { replaces: null })).status, 401);
   });

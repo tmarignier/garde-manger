@@ -191,7 +191,7 @@ export const productRoutes: readonly Route[] = [
       const product: ProductRequest = { ...fields, quantity };
       const user = currentUser(context);
       const response: ProductResponse = transaction(context.db, () => {
-        const inserted = insertProduct(context.db, product, user.id);
+        const inserted = insertProduct(context.db, product, user.name);
         recordProductEvent(context.db, inserted.id, 'created', null, findProductSnapshot(context.db, inserted.id), user);
         return { product: inserted };
       });
@@ -207,7 +207,7 @@ export const productRoutes: readonly Route[] = [
       const user = currentUser(context);
       transaction(context.db, () => {
         const before = findProductSnapshot(context.db, id);
-        if (before === null || !updateProduct(context.db, id, product, user.id)) {
+        if (before === null || !updateProduct(context.db, id, product, user.name)) {
           throw new HttpError(404, 'Product not found');
         }
         recordProductEvent(context.db, id, 'edited', before, findProductSnapshot(context.db, id), user);
@@ -274,7 +274,7 @@ export const productRoutes: readonly Route[] = [
       const user = currentUser(context);
       transaction(context.db, () => {
         const before = findProductSnapshot(context.db, id);
-        updateQuantity(context.db, id, quantity, user.id);
+        updateQuantity(context.db, id, quantity, user.name);
         recordProductEvent(context.db, id, 'adjusted', before, findProductSnapshot(context.db, id), user);
       });
       return ok(productResponse(context.db, id));

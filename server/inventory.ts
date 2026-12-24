@@ -134,7 +134,7 @@ export function applyInventory(db: DatabaseSync, inventory: Inventory, user: Use
     const quantity = countedQuantity(inventory.counts, product);
     if (quantity !== product.quantity) {
       const before = findProductSnapshot(db, product.id);
-      updateQuantity(db, product.id, quantity, user.id, now);
+      updateQuantity(db, product.id, quantity, user.name, now);
       recordProductEvent(db, product.id, 'counted', before, findProductSnapshot(db, product.id), user, now);
     }
   }

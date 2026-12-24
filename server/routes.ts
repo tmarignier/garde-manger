@@ -1,5 +1,4 @@
 import type { HealthResponse } from '../shared/types.ts';
-import { accountRoutes } from './account-routes.ts';
 import { crateRoutes } from './crate-routes.ts';
 import { inventoryRoutes } from './inventory-routes.ts';
 import { productRoutes } from './product-routes.ts';
@@ -18,7 +17,6 @@ export const routes: readonly Route[] = [
       return ok(body);
     },
   },
-  ...accountRoutes,
   ...productRoutes,
   ...crateRoutes,
   ...inventoryRoutes,

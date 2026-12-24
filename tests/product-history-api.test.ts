@@ -5,26 +5,22 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { migrate, migrations, openDatabase } from '../server/database.ts';
 import { listFrequentProductIds } from '../server/product-history.ts';
-import { createApp } from '../server/server.ts';
 import type { Category, Product, ProductEvent, ProductHistoryResponse, ProductRequest, User } from '../shared/types.ts';
-import { Device } from './helpers.ts';
+import { Device, createTestApp } from './helpers.ts';
 
 describe('product history API', () => {
   let db: DatabaseSync;
   let server: Server;
-  let admin: Device;
-  let member: Device;
+  let thibault: Device;
+  let lea: Device;
 
   beforeEach(async () => {
     db = openDatabase(':memory:');
-    server = createApp({ db, publicDir: '/nonexistent' });
+    server = createTestApp(db);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    admin = new Device(baseUrl);
-    assert.equal((await admin.request('POST', '/api/setup', { name: 'Thibault', password: 'admin-password' })).status, 200);
-    assert.equal((await admin.request('POST', '/api/users', { name: 'Léa', password: 'lea-password' })).status, 201);
-    member = new Device(baseUrl);
-    assert.equal((await member.request('POST', '/api/login', { name: 'Léa', password: 'lea-password' })).status, 200);
+    thibault = new Device(baseUrl, 'Thibault');
+    lea = new Device(baseUrl, 'Léa');
   });
 
   afterEach(async () => {
@@ -48,7 +44,7 @@ describe('product history API', () => {
   }
 
   async function history(id: number, query = ''): Promise<ProductHistoryResponse> {
-    const response = await admin.request('GET', `/api/products/${id}/history${query}`);
+    const response = await thibault.request('GET', `/api/products/${id}/history${query}`);
     assert.equal(response.status, 200, JSON.stringify(response.body));
     return response.body as ProductHistoryResponse;
   }
@@ -67,27 +63,27 @@ describe('product history API', () => {
   }
 
   it('requires a session', async () => {
-    const anonymous = new Device(admin.baseUrl);
+    const anonymous = new Device(thibault.baseUrl, null);
     assert.equal((await anonymous.request('GET', '/api/products/1/history')).status, 401);
   });
 
   it('records who changed what in a product', async () => {
-    const category = (await admin.request('POST', '/api/categories', { name: 'Épicerie' })).body as {
+    const category = (await thibault.request('POST', '/api/categories', { name: 'Épicerie' })).body as {
       category: Category;
     };
-    const product = await createProduct(admin);
-    assert.equal((await member.request('POST', `/api/products/${product.id}/adjust`, { delta: -1 })).status, 200);
+    const product = await createProduct(thibault);
+    assert.equal((await lea.request('POST', `/api/products/${product.id}/adjust`, { delta: -1 })).status, 200);
     // A − at 0 changes nothing and records nothing.
-    assert.equal((await member.request('POST', `/api/products/${product.id}/adjust`, { delta: -1 })).status, 200);
-    assert.equal((await admin.request('POST', `/api/products/${product.id}/adjust`, { delta: 2 })).status, 200);
+    assert.equal((await lea.request('POST', `/api/products/${product.id}/adjust`, { delta: -1 })).status, 200);
+    assert.equal((await thibault.request('POST', `/api/products/${product.id}/adjust`, { delta: 2 })).status, 200);
     const edit = { ...pasta, categoryId: category.category.id, wantedQuantity: 4 };
     delete (edit as Partial<ProductRequest>).quantity;
-    assert.equal((await admin.request('PUT', `/api/products/${product.id}`, edit)).status, 200);
+    assert.equal((await thibault.request('PUT', `/api/products/${product.id}`, edit)).status, 200);
     // Saving the form again without changes records nothing.
-    assert.equal((await admin.request('PUT', `/api/products/${product.id}`, edit)).status, 200);
-    assert.equal((await member.request('PUT', `/api/products/${product.id}`, { ...edit, quantity: 3 })).status, 200);
+    assert.equal((await thibault.request('PUT', `/api/products/${product.id}`, edit)).status, 200);
+    assert.equal((await lea.request('PUT', `/api/products/${product.id}`, { ...edit, quantity: 3 })).status, 200);
     const purchase = { purchases: [{ productId: product.id, quantity: 1.5 }], extraItemIds: [] };
-    assert.equal((await member.request('POST', '/api/shopping-list/purchases', purchase)).status, 200);
+    assert.equal((await lea.request('POST', '/api/shopping-list/purchases', purchase)).status, 200);
 
     assert.deepEqual(await story(product.id), [
       {
@@ -119,8 +115,8 @@ describe('product history API', () => {
   });
 
   it('keeps the history of a deleted product, and never gives its id to a new one', async () => {
-    const product = await createProduct(admin);
-    assert.equal((await member.request('DELETE', `/api/products/${product.id}`)).status, 204);
+    const product = await createProduct(thibault);
+    assert.equal((await lea.request('DELETE', `/api/products/${product.id}`)).status, 204);
     const events = (await history(product.id)).events;
     assert.deepEqual(
       events.map((event) => [event.kind, event.userName, event.productName, event.quantityBefore]),
@@ -129,26 +125,16 @@ describe('product history API', () => {
         ['created', 'Thibault', 'Pâtes', null],
       ],
     );
-    const next = await createProduct(admin, { name: 'Riz' });
+    const next = await createProduct(thibault, { name: 'Riz' });
     assert.notEqual(next.id, product.id);
     assert.equal((await history(next.id)).events.length, 1);
   });
 
-  it('keeps the name of a deleted account', async () => {
-    const product = await createProduct(admin);
-    assert.equal((await member.request('POST', `/api/products/${product.id}/adjust`, { delta: 1 })).status, 200);
-    const users = (await admin.request('GET', '/api/users')).body as { users: User[] };
-    const lea = users.users.find((user) => user.name === 'Léa');
-    assert.ok(lea !== undefined);
-    assert.equal((await admin.request('DELETE', `/api/users/${lea.id}`)).status, 204);
-    assert.equal((await history(product.id)).events[0]?.userName, 'Léa');
-  });
-
   it('records the category by its name at the time', async () => {
-    const response = await admin.request('POST', '/api/categories', { name: 'Épicerie' });
+    const response = await thibault.request('POST', '/api/categories', { name: 'Épicerie' });
     const category = (response.body as { category: Category }).category;
-    const product = await createProduct(admin, { categoryId: category.id });
-    assert.equal((await admin.request('PUT', `/api/categories/${category.id}`, { name: 'Épicerie salée' })).status, 200);
+    const product = await createProduct(thibault, { categoryId: category.id });
+    assert.equal((await thibault.request('PUT', `/api/categories/${category.id}`, { name: 'Épicerie salée' })).status, 200);
     const events = (await history(product.id)).events;
     assert.equal(events.length, 1);
     assert.deepEqual(
@@ -158,9 +144,9 @@ describe('product history API', () => {
   });
 
   it('pages through the history, most recent first', async () => {
-    const product = await createProduct(admin);
+    const product = await createProduct(thibault);
     for (let i = 0; i < 55; i++) {
-      assert.equal((await admin.request('POST', `/api/products/${product.id}/adjust`, { delta: 1 })).status, 200);
+      assert.equal((await thibault.request('POST', `/api/products/${product.id}/adjust`, { delta: 1 })).status, 200);
     }
     const first = await history(product.id);
     assert.equal(first.events.length, 50);
@@ -175,45 +161,45 @@ describe('product history API', () => {
   });
 
   it('answers 404 for an unknown product and 400 for an invalid page', async () => {
-    assert.equal((await admin.request('GET', '/api/products/999/history')).status, 404);
-    const product = await createProduct(admin);
-    assert.equal((await admin.request('GET', `/api/products/${product.id}/history?before=abc`)).status, 400);
+    assert.equal((await thibault.request('GET', '/api/products/999/history')).status, 404);
+    const product = await createProduct(thibault);
+    assert.equal((await thibault.request('GET', `/api/products/${product.id}/history?before=abc`)).status, 400);
   });
 
   it('records nothing for a refused change', async () => {
-    const product = await createProduct(admin);
+    const product = await createProduct(thibault);
     const invalid = { ...pasta, wantedQuantity: -1 };
-    assert.equal((await admin.request('PUT', `/api/products/${product.id}`, invalid)).status, 400);
-    assert.equal((await admin.request('PUT', '/api/products/999', pasta)).status, 404);
-    assert.equal((await admin.request('DELETE', '/api/products/999')).status, 404);
+    assert.equal((await thibault.request('PUT', `/api/products/${product.id}`, invalid)).status, 400);
+    assert.equal((await thibault.request('PUT', '/api/products/999', pasta)).status, 404);
+    assert.equal((await thibault.request('DELETE', '/api/products/999')).status, 404);
     assert.equal((await history(product.id)).events.length, 1);
-    assert.equal((await admin.request('GET', '/api/products/999/history')).status, 404);
+    assert.equal((await thibault.request('GET', '/api/products/999/history')).status, 404);
   });
 
   it('lists the products adjusted at least twice, most adjusted first', async () => {
-    const pasta = await createProduct(admin);
-    const rice = await createProduct(admin, { name: 'Riz' });
-    const salt = await createProduct(admin, { name: 'Sel' });
-    const sugar = await createProduct(admin, { name: 'Sucre' });
+    const pasta = await createProduct(thibault);
+    const rice = await createProduct(thibault, { name: 'Riz' });
+    const salt = await createProduct(thibault, { name: 'Sel' });
+    const sugar = await createProduct(thibault, { name: 'Sucre' });
     for (const [product, times] of [[rice, 2], [pasta, 3], [salt, 1], [sugar, 2]] as const) {
       for (let i = 0; i < times; i++) {
-        assert.equal((await member.request('POST', `/api/products/${product.id}/adjust`, { delta: 1 })).status, 200);
+        assert.equal((await lea.request('POST', `/api/products/${product.id}/adjust`, { delta: 1 })).status, 200);
       }
     }
     // A deleted product is no longer offered.
-    assert.equal((await admin.request('DELETE', `/api/products/${sugar.id}`)).status, 204);
+    assert.equal((await thibault.request('DELETE', `/api/products/${sugar.id}`)).status, 204);
     // Edits and purchases do not count, only + and −.
-    assert.equal((await admin.request('PUT', `/api/products/${salt.id}`, { ...pasta, name: 'Sel fin' })).status, 200);
+    assert.equal((await thibault.request('PUT', `/api/products/${salt.id}`, { ...pasta, name: 'Sel fin' })).status, 200);
 
-    const response = await member.request('GET', '/api/products/frequent');
+    const response = await lea.request('GET', '/api/products/frequent');
     assert.equal(response.status, 200, JSON.stringify(response.body));
     assert.deepEqual(response.body, { productIds: [pasta.id, rice.id] });
   });
 
   it('only counts the adjustments since the given date', async () => {
-    const pasta = await createProduct(admin);
+    const pasta = await createProduct(thibault);
     for (let i = 0; i < 2; i++) {
-      assert.equal((await admin.request('POST', `/api/products/${pasta.id}/adjust`, { delta: 1 })).status, 200);
+      assert.equal((await thibault.request('POST', `/api/products/${pasta.id}/adjust`, { delta: 1 })).status, 200);
     }
     assert.deepEqual(listFrequentProductIds(db, new Date(Date.now() - 60_000)), [pasta.id]);
     assert.deepEqual(listFrequentProductIds(db, new Date(Date.now() + 60_000)), []);

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { nameKey } from '../shared/accounts.ts';
+import { nameKey } from '../shared/products.ts';
 import type { Crate } from '../shared/types.ts';
 
 function rowToCrate(row: unknown): Crate {
