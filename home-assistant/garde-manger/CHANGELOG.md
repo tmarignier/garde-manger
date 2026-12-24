@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 2.1.3
+
+- Dans Home Assistant sur iPhone, la bande sombre en bas de l'écran disparaît : l'application s'étend jusqu'en bas et garde seulement la place de la barre d'accueil de l'iPhone.
+
 ## 2.1.2
 
 - Dans Home Assistant sur iPhone, la marge vide au-dessus des onglets disparaît aussi.

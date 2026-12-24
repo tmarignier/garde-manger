@@ -11,6 +11,8 @@
   --surface: #ffffff;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
+  /* Room kept at the bottom for the iPhone's home bar. */
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -52,6 +54,12 @@ main {
    iOS still reports the screen's safe area to it: the notch is not ours to avoid. */
 html[data-embedded] main {
   padding-top: 0.5rem;
+}
+
+/* Home Assistant sends the bottom inset once the app handles the safe area
+   (client/home-assistant.ts); until then its frame keeps its own padding. */
+html[data-embedded] {
+  --inset-bottom: 0px;
 }
 
 html[data-embedded] main > h1 {
@@ -652,7 +660,7 @@ button.step {
   position: sticky;
   bottom: 0;
   margin-top: 1.5rem;
-  padding: 0.75rem 0 max(0.75rem, env(safe-area-inset-bottom));
+  padding: 0.75rem 0 max(0.75rem, var(--inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--background);
 }
@@ -1082,7 +1090,7 @@ button.order-added[data-ready='true'] {
 footer {
   max-width: 40rem;
   margin: 0 auto;
-  padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom));
+  padding: 1rem 1rem max(1rem, var(--inset-bottom));
   color: var(--muted);
   font-size: 0.75rem;
   text-align: center;

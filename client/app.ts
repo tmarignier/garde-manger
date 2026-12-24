@@ -1,6 +1,7 @@
 import { errorMessage, getHealth, getSession, logOut, setUnauthorizedHandler } from './api.ts';
 import type { User } from '../shared/types.ts';
 import { h } from './dom.ts';
+import { handleHomeAssistantSafeArea, isEmbedded } from './home-assistant.ts';
 import { accountView } from './views/account.ts';
 import { CRATES_HASH, cratesView } from './views/crates.ts';
 import { inventoryView } from './views/inventory.ts';
@@ -26,8 +27,9 @@ type Page = keyof typeof pages;
 
 // Inside Home Assistant the app is shown in a frame under Home Assistant's own
 // bar, which already names it: the page then leaves out its title.
-if (window.self !== window.top) {
+if (isEmbedded()) {
   document.documentElement.dataset.embedded = 'true';
+  handleHomeAssistantSafeArea();
 }
 
 const mainPages: readonly Page[] = ['stock', 'crates', 'inventory', 'shopping'];
