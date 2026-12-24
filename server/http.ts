@@ -66,7 +66,7 @@ export function readText(body: Record<string, unknown>, key: string, maxLength: 
   return text;
 }
 
-function isId(value: unknown): value is number {
+export function isId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 

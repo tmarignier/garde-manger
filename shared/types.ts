@@ -109,6 +109,67 @@ export type CrateProductsRequest = {
   remove: number[];
 };
 
+// What is left of a product in a crate, or outside any crate (null).
+export type InventoryCount = {
+  productId: number;
+  crateId: number | null;
+  quantity: number;
+};
+
+// The count of what is left at home before shopping. The stock only changes
+// when it is applied; it stays open to corrections until a purchase is validated.
+export type Inventory = {
+  id: number;
+  startedAt: string;
+  // When the counts last became the stock, null before the first time.
+  appliedAt: string | null;
+  // Whether some counts changed since.
+  pending: boolean;
+  counts: InventoryCount[];
+  // The crates marked as done; null stands for the products in no crate.
+  doneCrateIds: (number | null)[];
+  // The crates with products that are not done yet, in counting order.
+  missingCrateIds: (number | null)[];
+};
+
+// GET /api/inventory, and the answer of every inventory request. The checked
+// products must be validated or unchecked before a new inventory.
+export type InventoryResponse = {
+  inventory: Inventory | null;
+  checkedProductCount: number;
+};
+
+// POST /api/inventory: the open inventory it replaces, or null.
+export type StartInventoryRequest = {
+  replaces: number | null;
+};
+
+// Taps on a product in a crate: back to 0 first with reset, then +1 per tap.
+export type InventoryChange = {
+  productId: number;
+  crateId: number | null;
+  reset: boolean;
+  taps: number;
+};
+
+// POST /api/inventory/counts. Sent again with the same batchId, it counts once.
+export type InventoryCountsRequest = {
+  inventoryId: number;
+  batchId: string;
+  changes: InventoryChange[];
+};
+
+// POST /api/inventory/done-crates.
+export type DoneCrateRequest = {
+  inventoryId: number;
+  crateId: number | null;
+};
+
+// POST /api/inventory/apply.
+export type ApplyInventoryRequest = {
+  inventoryId: number;
+};
+
 // A product's page on an online shop. The label tells references apart
 // ('Barilla 500 g'); it may be empty when the product has a single one.
 export type ShopLink = {
@@ -122,8 +183,8 @@ export type Product = {
   categoryId: number | null;
   unit: string;
   quantity: number;
-  minQuantity: number;
-  targetQuantity: number | null;
+  // How many to have after the shopping: below it, the product is bought.
+  wantedQuantity: number;
   // The product's pages on an online shop (La Fourche, a drive…), opened from
   // the shopping list to add it to the cart: one per brand or size bought.
   shopLinks: ShopLink[];
@@ -149,8 +210,7 @@ export type ProductRequest = {
   categoryId: number | null;
   unit: string;
   quantity: number;
-  minQuantity: number;
-  targetQuantity: number | null;
+  wantedQuantity: number;
   // Left out, a new product has no link and an edited one keeps its links.
   shopLinks?: ShopLink[];
   // Left out, a new product is in no crate and an edited one stays where it is.
@@ -218,11 +278,12 @@ export type ExtraItemResponse = {
 };
 
 // What happened to a product in one event of its history.
-export type ProductEventKind = 'created' | 'adjusted' | 'purchased' | 'edited' | 'deleted';
+export type ProductEventKind = 'created' | 'adjusted' | 'counted' | 'purchased' | 'edited' | 'deleted';
 
 // A field of a product's form, as recorded in its history. The category is
-// recorded by name, so that renaming or deleting it later does not rewrite the past.
-export type ProductField = 'name' | 'categoryName' | 'unit' | 'minQuantity' | 'targetQuantity';
+// recorded by name, so that renaming or deleting it later does not rewrite the
+// past. The minimum and the target are those of events before version 2.0.0.
+export type ProductField = 'name' | 'categoryName' | 'unit' | 'wantedQuantity' | 'minQuantity' | 'targetQuantity';
 
 // A field's value before and after the event: null when the field had no
 // value (no category, no target), or before a product was created and after it

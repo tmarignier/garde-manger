@@ -44,8 +44,7 @@ describe('products API', () => {
       categoryId: null,
       unit: 'paquets',
       quantity: 2,
-      minQuantity: 1,
-      targetQuantity: null,
+      wantedQuantity: 1,
       ...fields,
     };
     const response = await device.request('POST', '/api/products', body);
@@ -116,7 +115,7 @@ describe('products API', () => {
       name: ' Pâtes ',
       categoryId: category.id,
       quantity: 1.5,
-      targetQuantity: 4,
+      wantedQuantity: 4,
     });
     assert.deepEqual(
       { ...created, updatedAt: '' },
@@ -126,8 +125,7 @@ describe('products API', () => {
         categoryId: category.id,
         unit: 'paquets',
         quantity: 1.5,
-        minQuantity: 1,
-        targetQuantity: 4,
+        wantedQuantity: 4,
         shopLinks: [],
         crateIds: [],
         updatedByName: 'Léa',
@@ -139,7 +137,7 @@ describe('products API', () => {
   });
 
   it('validates products', async () => {
-    const valid = { name: 'Riz', categoryId: null, unit: '', quantity: 1, minQuantity: 0, targetQuantity: null };
+    const valid = { name: 'Riz', categoryId: null, unit: '', quantity: 1, wantedQuantity: 0 };
     const invalid = [
       undefined,
       { ...valid, name: '' },
@@ -149,9 +147,8 @@ describe('products API', () => {
       { ...valid, quantity: -1 },
       { ...valid, quantity: '2' },
       { ...valid, quantity: undefined },
-      { ...valid, minQuantity: undefined },
-      { ...valid, minQuantity: 3, targetQuantity: 2 },
-      { ...valid, targetQuantity: -2 },
+      { ...valid, wantedQuantity: undefined },
+      { ...valid, wantedQuantity: -2 },
       { ...valid, unit: 3 },
       { ...valid, shopLinks: 'https://lafourche.fr/pates' },
       { ...valid, shopLinks: [{ url: 'pates' }] },
@@ -163,8 +160,8 @@ describe('products API', () => {
     for (const body of invalid) {
       assert.equal((await admin.request('POST', '/api/products', body)).status, 400, JSON.stringify(body));
     }
-    // Unit and target quantity are optional.
-    const { unit: _unit, targetQuantity: _target, ...minimal } = valid;
+    // The unit is optional.
+    const { unit: _unit, ...minimal } = valid;
     assert.equal((await admin.request('POST', '/api/products', minimal)).status, 201);
   });
 
@@ -176,15 +173,14 @@ describe('products API', () => {
       categoryId: category.id,
       unit: 'paquets',
       quantity: 3,
-      minQuantity: 2,
-      targetQuantity: 5,
+      wantedQuantity: 5,
     });
     assert.equal(response.status, 200);
     const updated = (response.body as { product: Product }).product;
     assert.equal(updated.name, 'Pâtes complètes');
     assert.equal(updated.categoryId, category.id);
     assert.equal(updated.quantity, 3);
-    assert.equal(updated.targetQuantity, 5);
+    assert.equal(updated.wantedQuantity, 5);
     assert.equal(updated.updatedByName, 'Léa');
 
     const missing = await admin.request('PUT', '/api/products/999', { ...updated, categoryId: null });

@@ -8,21 +8,31 @@ export type ProductSnapshot = {
   categoryName: string | null;
   unit: string;
   quantity: number;
-  minQuantity: number;
-  targetQuantity: number | null;
+  wantedQuantity: number;
 };
 
 export type ProductEventFields = Pick<ProductEvent, 'quantityBefore' | 'quantityAfter' | 'changes'>;
 
-export const PRODUCT_EVENT_KINDS: readonly ProductEventKind[] = ['created', 'adjusted', 'purchased', 'edited', 'deleted'];
+export const PRODUCT_EVENT_KINDS: readonly ProductEventKind[] = [
+  'created',
+  'adjusted',
+  'counted',
+  'purchased',
+  'edited',
+  'deleted',
+];
 
-export const PRODUCT_FIELDS: readonly ProductField[] = ['name', 'categoryName', 'unit', 'minQuantity', 'targetQuantity'];
+// The fields recorded when they change.
+const SNAPSHOT_FIELDS = ['name', 'categoryName', 'unit', 'wantedQuantity'] as const;
+
+// Every field an event can have, those before version 2.0.0 included.
+export const PRODUCT_FIELDS: readonly ProductField[] = [...SNAPSHOT_FIELDS, 'minQuantity', 'targetQuantity'];
 
 // Consecutive + or − closer than this become one line of the history.
 export const GROUP_WINDOW_MS = 5 * 60 * 1000;
 
 // An empty unit is shown and recorded as no unit.
-function fieldValue(snapshot: ProductSnapshot | null, field: ProductField): string | number | null {
+function fieldValue(snapshot: ProductSnapshot | null, field: (typeof SNAPSHOT_FIELDS)[number]): string | number | null {
   const value = snapshot === null ? null : snapshot[field];
   return value === '' ? null : value;
 }
@@ -34,7 +44,7 @@ export function productEventFields(
   before: ProductSnapshot | null,
   after: ProductSnapshot | null,
 ): ProductEventFields | null {
-  const changes = PRODUCT_FIELDS.map((field) => ({
+  const changes = SNAPSHOT_FIELDS.map((field) => ({
     field,
     before: fieldValue(before, field),
     after: fieldValue(after, field),

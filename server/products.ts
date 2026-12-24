@@ -58,7 +58,7 @@ export function renameCategory(db: DatabaseSync, id: number, name: string): Cate
 
 const PRODUCT_SELECT = `
   SELECT products.id, products.name, products.category_id, products.unit, products.quantity,
-    products.min_quantity, products.target_quantity, users.name AS updated_by_name, products.updated_at
+    products.wanted_quantity, users.name AS updated_by_name, products.updated_at
   FROM products LEFT JOIN users ON users.id = products.updated_by`;
 
 function rowToShopLink(row: unknown): ShopLink & { productId: number } {
@@ -133,8 +133,7 @@ function rowToProduct(row: unknown, shopLinks: Map<number, ShopLink[]>, crateIds
     (row['category_id'] !== null && typeof row['category_id'] !== 'number') ||
     typeof row['unit'] !== 'string' ||
     typeof row['quantity'] !== 'number' ||
-    typeof row['min_quantity'] !== 'number' ||
-    (row['target_quantity'] !== null && typeof row['target_quantity'] !== 'number') ||
+    typeof row['wanted_quantity'] !== 'number' ||
     (row['updated_by_name'] !== null && typeof row['updated_by_name'] !== 'string') ||
     typeof row['updated_at'] !== 'string'
   ) {
@@ -146,8 +145,7 @@ function rowToProduct(row: unknown, shopLinks: Map<number, ShopLink[]>, crateIds
     categoryId: row['category_id'],
     unit: row['unit'],
     quantity: row['quantity'],
-    minQuantity: row['min_quantity'],
-    targetQuantity: row['target_quantity'],
+    wantedQuantity: row['wanted_quantity'],
     shopLinks: shopLinks.get(row['id']) ?? [],
     crateIds: crateIds.get(row['id']) ?? [],
     updatedByName: row['updated_by_name'],
@@ -176,18 +174,17 @@ export function insertProduct(db: DatabaseSync, product: ProductRequest, userId:
   const result = db
     .prepare(
       `INSERT INTO products
-         (id, name, category_id, unit, quantity, min_quantity, target_quantity, updated_by, updated_at)
+         (id, name, category_id, unit, quantity, wanted_quantity, updated_by, updated_at)
        VALUES (
          (SELECT max(coalesce((SELECT max(id) FROM products), 0), coalesce((SELECT max(product_id) FROM product_events), 0)) + 1),
-         ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       product.name,
       product.categoryId,
       product.unit,
       product.quantity,
-      product.minQuantity,
-      product.targetQuantity,
+      product.wantedQuantity,
       userId,
       now.toISOString(),
     );
@@ -212,8 +209,8 @@ export function updateProduct(
 ): boolean {
   const result = db
     .prepare(
-      `UPDATE products SET name = ?, category_id = ?, unit = ?, quantity = coalesce(?, quantity), min_quantity = ?,
-         target_quantity = ?, updated_by = ?, updated_at = ?
+      `UPDATE products SET name = ?, category_id = ?, unit = ?, quantity = coalesce(?, quantity),
+         wanted_quantity = ?, updated_by = ?, updated_at = ?
        WHERE id = ?`,
     )
     .run(
@@ -221,8 +218,7 @@ export function updateProduct(
       product.categoryId,
       product.unit,
       product.quantity ?? null,
-      product.minQuantity,
-      product.targetQuantity,
+      product.wantedQuantity,
       userId,
       now.toISOString(),
       id,

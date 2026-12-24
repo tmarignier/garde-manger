@@ -3,15 +3,14 @@ import { describe, it } from 'node:test';
 import { computeShoppingList, quantityToBuy } from '../server/shopping-list.ts';
 import type { Product } from '../shared/types.ts';
 
-function product(name: string, quantity: number, minQuantity: number, targetQuantity: number | null = null): Product {
+function product(name: string, quantity: number, wantedQuantity: number): Product {
   return {
     id: name.length,
     name,
     categoryId: null,
     unit: '',
     quantity,
-    minQuantity,
-    targetQuantity,
+    wantedQuantity,
     shopLinks: [],
     crateIds: [],
     updatedByName: 'Léa',
@@ -20,12 +19,8 @@ function product(name: string, quantity: number, minQuantity: number, targetQuan
 }
 
 describe('quantityToBuy', () => {
-  it('fills up to the target quantity', () => {
-    assert.equal(quantityToBuy(product('Pâtes', 1, 2, 4)), 3);
-  });
-
-  it('fills up to the minimum without a target', () => {
-    assert.equal(quantityToBuy(product('Pâtes', 0, 2)), 2);
+  it('fills up to the wanted quantity', () => {
+    assert.equal(quantityToBuy(product('Pâtes', 1, 4)), 3);
   });
 
   it('keeps decimals without floating point noise', () => {
@@ -38,12 +33,12 @@ describe('quantityToBuy', () => {
 });
 
 describe('computeShoppingList', () => {
-  it('lists the products below their minimum, sorted by name', () => {
+  it('lists the products below their wanted quantity, sorted by name', () => {
     const list = computeShoppingList([
       product('riz', 0, 1),
-      product('Pâtes', 1, 2, 4),
+      product('Pâtes', 1, 4),
       product('Café', 2, 2),
-      product('Éponges', 0, 1, 3),
+      product('Éponges', 0, 3),
       product('Sel', 3, 0),
     ]);
     assert.deepEqual(
@@ -56,12 +51,12 @@ describe('computeShoppingList', () => {
     );
   });
 
-  it('leaves out products without a minimum', () => {
+  it('leaves out products without a wanted quantity', () => {
     assert.deepEqual(computeShoppingList([product('Sel', 0, 0)]), []);
   });
 
   it('gives the bought quantity of checked products and keeps them on the list', () => {
-    const pasta = product('Pâtes', 1, 2, 4);
+    const pasta = product('Pâtes', 1, 4);
     const rice = product('Riz', 0, 1);
     // Bought at the shop, then someone at home found a box.
     const coffee = product('Café', 3, 1);

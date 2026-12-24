@@ -178,8 +178,7 @@ function isProduct(value: unknown): value is Product {
     isNumberOrNull(value['categoryId']) &&
     typeof value['unit'] === 'string' &&
     typeof value['quantity'] === 'number' &&
-    typeof value['minQuantity'] === 'number' &&
-    isNumberOrNull(value['targetQuantity']) &&
+    typeof value['wantedQuantity'] === 'number' &&
     Array.isArray(value['shopLinks']) &&
     value['shopLinks'].every(isShopLink) &&
     Array.isArray(value['crateIds']) &&

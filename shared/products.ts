@@ -26,12 +26,6 @@ export function isValidDelta(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value !== 0 && Math.abs(value) <= QUANTITY_MAX;
 }
 
-// A target below the minimum would leave the product on the shopping list
-// right after buying it.
-export function isValidTarget(minQuantity: number, targetQuantity: number | null): boolean {
-  return targetQuantity === null || targetQuantity >= minQuantity;
-}
-
 // The quantity after an adjustment. Stock never goes below zero: removing a
 // packet that was not counted leaves the product at 0.
 export function applyAdjustment(quantity: number, delta: number): number {
@@ -114,8 +108,8 @@ export function matchesCategory(product: Product, filter: CategoryFilter): boole
   return filter === 'all' || product.categoryId === filter;
 }
 
-export function isBelowMinimum(product: Product): boolean {
-  return product.quantity < product.minQuantity;
+export function isBelowWanted(product: Product): boolean {
+  return product.quantity < product.wantedQuantity;
 }
 
 export function isOutOfStock(product: Product): boolean {
@@ -127,7 +121,7 @@ export function hasShopLink(product: Product): boolean {
 }
 
 // What the stock list is narrowed to: a category, the products below their
-// minimum ('low'), the products out of stock ('out'), the products the family
+// wanted quantity ('low'), the products out of stock ('out'), the products the family
 // uses most ('frequent', whose ids are given) or the products without an online
 // order link yet ('nolink').
 export type StockFilter = CategoryFilter | 'low' | 'out' | 'frequent' | 'nolink';
@@ -138,7 +132,7 @@ export function matchesStockFilter(
   frequentIds: ReadonlySet<number> = new Set(),
 ): boolean {
   if (filter === 'low') {
-    return isBelowMinimum(product);
+    return isBelowWanted(product);
   }
   if (filter === 'out') {
     return isOutOfStock(product);

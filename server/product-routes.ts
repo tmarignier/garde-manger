@@ -8,7 +8,6 @@ import {
   applyAdjustment,
   isValidDelta,
   isValidQuantity,
-  isValidTarget,
   normalizeText,
   parseShopUrl,
   roundQuantity,
@@ -87,17 +86,11 @@ function readProductRequest(db: DatabaseSync, rawBody: unknown): UpdateProductRe
   if (categoryId !== null && (typeof categoryId !== 'number' || !categoryExists(db, categoryId))) {
     throw new HttpError(400, 'Missing or invalid field: categoryId');
   }
-  const minQuantity = readQuantity(body, 'minQuantity');
-  const targetQuantity = (body['targetQuantity'] ?? null) === null ? null : readQuantity(body, 'targetQuantity');
-  if (!isValidTarget(minQuantity, targetQuantity)) {
-    throw new HttpError(400, 'targetQuantity must not be below minQuantity');
-  }
   const product: UpdateProductRequest = {
     name: readText(body, 'name', PRODUCT_NAME_MAX_LENGTH),
     categoryId,
     unit: body['unit'] === undefined ? '' : readText(body, 'unit', UNIT_MAX_LENGTH, true),
-    minQuantity,
-    targetQuantity,
+    wantedQuantity: readQuantity(body, 'wantedQuantity'),
   };
   if (body['quantity'] !== undefined) {
     product.quantity = readQuantity(body, 'quantity');

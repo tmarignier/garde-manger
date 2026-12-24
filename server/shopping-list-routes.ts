@@ -4,6 +4,7 @@ import type { ExtraItemResponse, Purchase, PurchasesRequest, ShoppingListRespons
 import { transaction } from './database.ts';
 import { deleteExtraItem, insertExtraItem, listExtraItems, setExtraItemChecked } from './extra-items.ts';
 import { HttpError, readObject, readString } from './http.ts';
+import { closeAppliedInventory } from './inventory.ts';
 import { findProductSnapshot, recordProductEvent } from './product-history.ts';
 import { findProduct, listProducts, updateQuantity } from './products.ts';
 import { created, currentUser, noContent, ok } from './router.ts';
@@ -101,7 +102,7 @@ export const shoppingListRoutes: readonly Route[] = [
     // Bought quantities are added to the current stock, like a +, so that a
     // change made at home during the shopping trip is kept. Products or extra
     // items deleted meanwhile are skipped. The checks of the bought products
-    // are removed with them.
+    // are removed with them, and the inventory they came from is closed.
     method: 'POST',
     path: '/api/shopping-list/purchases',
     handler: (context) => {
@@ -109,15 +110,20 @@ export const shoppingListRoutes: readonly Route[] = [
       const user = currentUser(context);
       const now = new Date();
       transaction(context.db, () => {
+        let bought = false;
         for (const purchase of purchases) {
           deleteProductCheck(context.db, purchase.productId);
           const product = findProduct(context.db, purchase.productId);
           if (product !== null) {
+            bought = true;
             const before = findProductSnapshot(context.db, product.id);
             updateQuantity(context.db, product.id, applyAdjustment(product.quantity, purchase.quantity), user.id, now);
             const after = findProductSnapshot(context.db, product.id);
             recordProductEvent(context.db, product.id, 'purchased', before, after, user, now);
           }
+        }
+        if (bought) {
+          closeAppliedInventory(context.db, now);
         }
         for (const id of extraItemIds) {
           deleteExtraItem(context.db, id);

@@ -34,7 +34,7 @@ describe('crates API', () => {
   }
 
   function productBody(name: string): Record<string, unknown> {
-    return { name, categoryId: null, unit: '', quantity: 2, minQuantity: 1, targetQuantity: null };
+    return { name, categoryId: null, unit: '', quantity: 2, wantedQuantity: 1 };
   }
 
   async function createProduct(name: string, crateIds?: number[]): Promise<Product> {

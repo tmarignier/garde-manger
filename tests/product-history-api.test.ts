@@ -38,8 +38,7 @@ describe('product history API', () => {
     categoryId: null,
     unit: 'paquets',
     quantity: 1,
-    minQuantity: 1,
-    targetQuantity: null,
+    wantedQuantity: 1,
   };
 
   async function createProduct(device: Device, fields: Partial<ProductRequest> = {}): Promise<Product> {
@@ -81,7 +80,7 @@ describe('product history API', () => {
     // A − at 0 changes nothing and records nothing.
     assert.equal((await member.request('POST', `/api/products/${product.id}/adjust`, { delta: -1 })).status, 200);
     assert.equal((await admin.request('POST', `/api/products/${product.id}/adjust`, { delta: 2 })).status, 200);
-    const edit = { ...pasta, categoryId: category.category.id, minQuantity: 2, targetQuantity: 4 };
+    const edit = { ...pasta, categoryId: category.category.id, wantedQuantity: 4 };
     delete (edit as Partial<ProductRequest>).quantity;
     assert.equal((await admin.request('PUT', `/api/products/${product.id}`, edit)).status, 200);
     // Saving the form again without changes records nothing.
@@ -99,7 +98,7 @@ describe('product history API', () => {
         changes: [
           { field: 'name', before: null, after: 'Pâtes' },
           { field: 'unit', before: null, after: 'paquets' },
-          { field: 'minQuantity', before: null, after: 1 },
+          { field: 'wantedQuantity', before: null, after: 1 },
         ],
       },
       { kind: 'adjusted', userName: 'Léa', quantityBefore: 1, quantityAfter: 0, changes: [] },
@@ -111,8 +110,7 @@ describe('product history API', () => {
         quantityAfter: null,
         changes: [
           { field: 'categoryName', before: null, after: 'Épicerie' },
-          { field: 'minQuantity', before: 1, after: 2 },
-          { field: 'targetQuantity', before: null, after: 4 },
+          { field: 'wantedQuantity', before: 1, after: 4 },
         ],
       },
       { kind: 'edited', userName: 'Léa', quantityBefore: 2, quantityAfter: 3, changes: [] },
@@ -184,7 +182,7 @@ describe('product history API', () => {
 
   it('records nothing for a refused change', async () => {
     const product = await createProduct(admin);
-    const invalid = { ...pasta, minQuantity: 3, targetQuantity: 2 };
+    const invalid = { ...pasta, wantedQuantity: -1 };
     assert.equal((await admin.request('PUT', `/api/products/${product.id}`, invalid)).status, 400);
     assert.equal((await admin.request('PUT', '/api/products/999', pasta)).status, 404);
     assert.equal((await admin.request('DELETE', '/api/products/999')).status, 404);
